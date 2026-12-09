@@ -23,6 +23,7 @@ import { prepareSheets, rotatedPlacement } from './drawingSource';
 import { cloudMarkup, drawMarkups, haloText, revisionTriangle } from './markupPdf';
 import { COLORS, Canvas, type Fonts, hex } from './pdfKit';
 import { cloudPath } from '@/markup/geometry';
+import { symbolScale } from '@/markup/sheet';
 
 export type TestPackInput = {
   job: Job;
@@ -396,8 +397,9 @@ class PackBuilder {
       return;
     }
     const source = await PDFDocument.load(base64ToBytes(job.drawing.pdfBase64));
-    // Each sheet as the studio shows it: crop box, page rotation and the comments already on it.
-    const sheets = prepareSheets(source);
+    // Each sheet as the studio shows it: crop box, page rotation (and any turn), and the comments already on it.
+    const sheets = prepareSheets(source, job.drawing.turns);
+    const scale = symbolScale(job.drawing);
     const embedded = await this.doc.embedPages(
       sheets.map((s) => s.page),
       sheets.map((s) => s.box),
@@ -414,10 +416,10 @@ class PackBuilder {
       page.drawPage(emb, { x: at.x, y: BAND + at.y, rotate: degrees(at.rotate) });
       const cv = new Canvas(page, this.fonts);
       const pageMarkups = job.markups.filter((m) => m.page === i + 1);
-      drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames);
+      drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames, scale);
       for (const c of comments) {
         const m = pageMarkups.find((x) => x.id === c.markupId);
-        if (m) cloudMarkup(cv, m, { x: 0, y: 0 }, c.rev);
+        if (m) cloudMarkup(cv, m, { x: 0, y: 0 }, c.rev, scale);
       }
       this.drawingBand(cv, h, i + 1, sheets.length, pageMarkups);
     });

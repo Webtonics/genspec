@@ -12,6 +12,7 @@ const FORMATS: Record<MarkupType, (n: number) => string> = {
   recorder: (n) => `PR-${100 + n}`,
   valve: (n) => `MV-${n}`,
   joint: (n) => `J-${String(n).padStart(3, '0')}`,
+  callout: (n) => `N${n}`,
 };
 
 export function autoTag(type: MarkupType, n: number): string {

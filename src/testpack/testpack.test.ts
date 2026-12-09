@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMarkup } from '@/markup/ops';
+import { turnMarkups, withPageTurn } from '@/markup/sheet';
 import { makeDemoJobs } from '@/model/seed';
 import type { Job, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
 import { makeDefaultRules } from '@/rules';
@@ -160,6 +161,38 @@ describe('test pack after a client comment', () => {
     expect(texts[1]).toContain('Move B1 to the upstream flange of MV-101.');
     expect(texts[0]).toContain('Client comment: Move B1');
     expect(texts[0]).toContain('Revision B');
+  });
+});
+
+describe('a sheet turned upright, with small symbols and note callouts', () => {
+  let texts: string[];
+  let pdf: PDFDocument;
+
+  beforeAll(async () => {
+    const base = markedUpJob();
+    const drawing = base.drawing;
+    if (!drawing) throw new Error('The demo job should have a drawing.');
+    // Turned a quarter clockwise, as the studio does it: markups move with the sheet.
+    let markups = turnMarkups(base.markups, 1, { width: 1190.55, height: 841.89 });
+    markups = createMarkup(markups, { type: 'callout', page: 1, points: [{ x: 300, y: 500 }, { x: 340, y: 440 }], text: 'DBB with 1" drain' }).markups;
+    markups = createMarkup(markups, { type: 'callout', page: 1, points: [{ x: 200, y: 300 }, { x: 240, y: 260 }] }).markups;
+    const job: Job = { ...base, drawing: { ...withPageTurn(drawing, 1, 90), symbolScale: 0.5 }, markups };
+    const pack = await build(job);
+    texts = await pageTexts(pack.bytes);
+    pdf = await PDFDocument.load(pack.bytes);
+  });
+
+  it('prints the sheet the way the studio shows it, portrait after the turn', () => {
+    const size = pdf.getPage(1).getSize();
+    expect(size.width).toBeCloseTo(841.89, 1);
+    expect(size.height).toBeCloseTo(1190.55 + 150, 1);
+    expect(pdf.getPage(1).getRotation().angle).toBe(0);
+  });
+
+  it('prints the note and leaves out an empty one', () => {
+    expect(texts[1]).toContain('DBB with 1" drain');
+    expect(texts[1]).not.toContain('Type the note');
+    expect(texts[1]).toContain('MV-101');
   });
 });
 

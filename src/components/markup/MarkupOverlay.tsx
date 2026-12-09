@@ -5,16 +5,28 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import type { DrawingText } from '@/markup/drawingText';
-import { bounds, clampPoint, cloudPath, polylinePath } from '@/markup/geometry';
-import { type SymbolType, isPolylineType, shiftPoints, moveVertex, toggleValvePosition, translateMarkup, updateMarkup } from '@/markup/ops';
-import { revisionCloudCorners } from '@/markup/symbols';
+import { calloutLayout } from '@/markup/callout';
+import { clampPoint, cloudPath, polylinePath } from '@/markup/geometry';
+import {
+  draftPointsToFinish,
+  isDraftType,
+  isPolylineType,
+  isSymbolType,
+  moveVertex,
+  shiftPoints,
+  toggleValvePosition,
+  translateMarkup,
+  updateMarkup,
+} from '@/markup/ops';
+import { symbolScale } from '@/markup/sheet';
+import { markupBounds, revisionCloudCorners, rotatedBox } from '@/markup/symbols';
 import { previewTag } from '@/markup/tags';
 import { currentRevisionComments } from '@/model/revision';
 import type { Job, Markup, Point } from '@/model/types';
 import type { PageSize } from '@/pdf/usePdf';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
 import { drawingTagForValve, finishDraft, placeSymbol } from './actions';
-import { MarkupGlyph, PurgeRouteGlyph, SYMBOL_BOX, SymbolGlyph } from './MarkupGlyph';
+import { CalloutGlyph, MarkupGlyph, PurgeRouteGlyph, SymbolGlyph } from './MarkupGlyph';
 import { useStudio } from './studioStore';
 
 type Drag = { kind: 'move' | 'vertex'; id: string; index: number; origin: Point; delta: Point; moved: boolean };
@@ -31,23 +43,26 @@ type TouchGesture =
 /** Screen pixels a finger may wander and still count as a tap. */
 const TAP_SLOP = 8;
 
-/** Symbol box after rotation, in absolute page points. */
-function absoluteBox(m: Markup, pad: number) {
-  const [x, y, w, h] = SYMBOL_BOX[m.type as SymbolType];
+/** A symbol's box after rotation and scaling, or a callout's text box, in absolute page points. */
+function absoluteBox(m: Markup, pad: number, scale: number) {
+  if (m.type === 'callout') {
+    const { box } = calloutLayout(m.points, m.text, scale);
+    return { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad };
+  }
+  if (!isSymbolType(m.type)) return { x: 0, y: 0, width: 0, height: 0 };
+  const [bx, by, bw, bh] = rotatedBox(m.type, m.rotation, scale);
   const p = m.points[0];
-  const r = (m.rotation ?? 0) % 180 !== 0;
-  const [bx, by, bw, bh] = r ? [-(y + h), x, h, w] : [x, y, w, h];
   return { x: p.x + bx - pad, y: p.y + by - pad, width: bw + 2 * pad, height: bh + 2 * pad };
 }
 
 /** Dashed outline and "AI" label on a markup placed by Mark up for me and not yet accepted. */
-function DraftOutline({ markup, px }: { markup: Markup; px: number }) {
+function DraftOutline({ markup, px, scale }: { markup: Markup; px: number; scale: number }) {
   let box: { x: number; y: number; width: number; height: number };
-  if (isPolylineType(markup.type)) {
-    const b = bounds(markup.points);
-    box = { x: b.minX - 10, y: b.minY - 10, width: b.maxX - b.minX + 20, height: b.maxY - b.minY + 20 };
+  if (isSymbolType(markup.type)) {
+    box = absoluteBox(markup, 5, scale);
   } else {
-    box = absoluteBox(markup, 5);
+    const b = markupBounds(markup, scale);
+    box = { x: b.minX - 10, y: b.minY - 10, width: b.maxX - b.minX + 20, height: b.maxY - b.minY + 20 };
   }
   const font = Math.max(6, 9 * px);
   return (
@@ -101,8 +116,9 @@ export function MarkupOverlay({
   const hitPad = coarse ? Math.max(3, 10 * px) : 3;
   const handle = (coarse ? 9 : 4) * px;
   const panMode = tool === 'pan' || spaceHeld;
-  const placingSymbol = !panMode && tool !== 'select' && !isPolylineType(tool);
-  const drawingLine = !panMode && isPolylineType(tool);
+  const placingSymbol = !panMode && isSymbolType(tool);
+  const drawingLine = !panMode && isDraftType(tool);
+  const scale = symbolScale(job.drawing);
   const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
   const pageMarkups = job.markups.filter((m) => m.page === pageNumber);
 
@@ -133,8 +149,12 @@ export function MarkupOverlay({
   const actAt = (p: Point) => {
     const studio = useStudio.getState();
     if (tool === 'select') studio.select(null);
-    else if (isPolylineType(tool)) studio.setDraft([...studio.draft, p]);
-    else if (tool !== 'pan') placeSymbol(job.id, tool, p, texts);
+    else if (isDraftType(tool)) {
+      const draft = [...studio.draft, p];
+      studio.setDraft(draft);
+      // A callout is done at its second click: the arrow tip, then where the note goes.
+      if (draftPointsToFinish(tool) === draft.length) finishDraft(job.id);
+    } else if (isSymbolType(tool)) placeSymbol(job.id, tool, p, texts);
   };
 
   const pinchMetrics = () => {
@@ -298,7 +318,8 @@ export function MarkupOverlay({
 
   const cursorStyle = panning ? 'grabbing' : panMode ? 'grab' : placingSymbol || drawingLine ? 'crosshair' : 'default';
   const lines = pageMarkups.filter((m) => isPolylineType(m.type));
-  const symbols = pageMarkups.filter((m) => !isPolylineType(m.type));
+  const symbols = pageMarkups.filter((m) => isSymbolType(m.type));
+  const callouts = pageMarkups.filter((m) => m.type === 'callout');
 
   const renderMarkup = (raw: Markup) => {
     const m = withDrag(raw);
@@ -306,9 +327,13 @@ export function MarkupOverlay({
     const selected = m.id === selectedId;
     const hovered = interactive && m.id === hoverId && !drag;
     const isLine = isPolylineType(m.type);
+    const isCallout = m.type === 'callout';
     const closed = m.type === 'boundary' && m.points.length >= 3;
-    const outline = isLine ? polylinePath(m.points, closed) : '';
-    const box = isLine ? null : absoluteBox(m, 3);
+    // A callout's leader is hit and highlighted like a line; its box like a symbol.
+    const leader = isCallout ? calloutLayout(m.points, m.text, scale).leader : null;
+    const outline = isLine ? polylinePath(m.points, closed) : leader ? polylinePath(leader) : '';
+    const box = isLine ? null : absoluteBox(m, 3, scale);
+    const handles = isLine || isCallout;
 
     return (
       <g
@@ -334,7 +359,7 @@ export function MarkupOverlay({
             strokeDasharray={`${4 * px} ${3 * px}`}
           />
         )}
-        {isLine && (hovered || selected) && (
+        {outline && (hovered || selected) && (
           <path
             d={outline}
             fill="none"
@@ -347,18 +372,18 @@ export function MarkupOverlay({
         )}
 
         <g pointerEvents="none">
-          <MarkupGlyph markup={m} sectionName={m.sectionId ? sectionNames.get(m.sectionId) : undefined} />
+          <MarkupGlyph markup={m} sectionName={m.sectionId ? sectionNames.get(m.sectionId) : undefined} scale={scale} />
         </g>
-        {m.aiDraft && <DraftOutline markup={m} px={px} />}
+        {m.aiDraft && <DraftOutline markup={m} px={px} scale={scale} />}
 
         {/* Hit areas, only while the markup can be clicked */}
-        {interactive && box && <rect {...absoluteBox(m, hitPad)} fill="transparent" />}
-        {interactive && isLine && (
+        {interactive && box && <rect {...absoluteBox(m, hitPad, scale)} fill="transparent" />}
+        {interactive && outline && (
           <path d={outline} fill="none" stroke="transparent" strokeWidth={Math.max((coarse ? 24 : 12) * px, 4)} pointerEvents="stroke" />
         )}
 
-        {/* Vertex handles for reshaping a selected line */}
-        {isLine &&
+        {/* Vertex handles for reshaping a selected line, or moving a callout's arrow tip and box apart */}
+        {handles &&
           selected &&
           tool === 'select' &&
           m.points.map((p, i) => (
@@ -381,23 +406,26 @@ export function MarkupOverlay({
 
   // Ghost of the symbol about to be placed, with the tag it will get.
   let ghost: ReactNode = null;
-  if (placingSymbol && cursor && !drag) {
-    const type = tool as SymbolType;
-    const tag = (type === 'valve' && drawingTagForValve(job, cursor, texts)) || previewTag(job.markups, type);
+  if (placingSymbol && cursor && !drag && isSymbolType(tool)) {
+    const tag = (tool === 'valve' && drawingTagForValve(job, cursor, texts)) || previewTag(job.markups, tool);
     ghost = (
       <g opacity={0.5} pointerEvents="none">
-        <SymbolGlyph type={type} tag={tag} valvePosition="closed" point={cursor} />
+        <SymbolGlyph type={tool} tag={tag} valvePosition="closed" point={cursor} scale={scale} />
       </g>
     );
   }
 
-  // Boundary or purge route being drawn, following the pointer.
+  // Boundary, purge route or callout being drawn, following the pointer.
   let draftLayer: ReactNode = null;
-  if (isPolylineType(tool) && draft.length > 0) {
+  if (isDraftType(tool) && draft.length > 0) {
     const pts = cursor && !panMode ? [...draft, cursor] : draft;
     draftLayer = (
       <g pointerEvents="none">
-        {tool === 'boundary' ? (
+        {tool === 'callout' ? (
+          <g opacity={0.75}>
+            <CalloutGlyph points={pts} scale={scale} />
+          </g>
+        ) : tool === 'boundary' ? (
           <>
             <path d={cloudPath(pts, false)} fill="none" className="stroke-markup" strokeWidth={1.8} opacity={0.85} />
             {pts.length >= 3 && cursor && (
@@ -415,7 +443,7 @@ export function MarkupOverlay({
           </>
         ) : (
           <g opacity={0.85}>
-            <PurgeRouteGlyph points={pts} />
+            <PurgeRouteGlyph points={pts} scale={scale} />
           </g>
         )}
         {draft.map((p, i) => (
@@ -445,10 +473,11 @@ export function MarkupOverlay({
       <rect width={size.width} height={size.height} fill="transparent" />
       {lines.map(renderMarkup)}
       {symbols.map(renderMarkup)}
+      {callouts.map(renderMarkup)}
       {currentRevisionComments(job).map((c) => {
         const m = pageMarkups.find((x) => x.id === c.markupId);
         if (!m) return null;
-        const pts = revisionCloudCorners(withDrag(m));
+        const pts = revisionCloudCorners(withDrag(m), 9, scale);
         const tx = pts[1].x + 4;
         const ty = pts[1].y - 4;
         return (

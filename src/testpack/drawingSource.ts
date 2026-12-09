@@ -5,7 +5,7 @@
  * - the visible area is the page's crop box, as pdfjs shows it, so markup
  *   coordinates (page points from the visible top-left) line up;
  * - the page's /Rotate is applied, so a portrait page shown landscape is exported
- *   landscape, not sideways;
+ *   landscape, not sideways, plus any turn the engineer gave a sheet scanned sideways;
  * - comments already on the drawing (an engineer's Acrobat or Bluebeam markups)
  *   are drawn into the page, since the studio shows them and embedding a page
  *   copies its content only.
@@ -26,14 +26,12 @@ import {
   popGraphicsState,
   pushGraphicsState,
 } from 'pdf-lib';
+import { normalizeRotation } from '@/markup/sheet';
+import type { Drawing } from '@/model/types';
+
+export { normalizeRotation };
 
 export type Box = { left: number; bottom: number; right: number; top: number };
-
-/** Clockwise page rotation, as /Rotate gives it, normalised to 0, 90, 180 or 270. */
-export function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
-  const r = ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
-  return r as 0 | 90 | 180 | 270;
-}
 
 /**
  * Where to draw an embedded page (w by h points, unrotated) so it appears turned
@@ -158,9 +156,10 @@ export function drawCommentsIntoPage(doc: PDFDocument, page: PDFPage): number {
 export type SourceSheet = { page: PDFPage; box: Box; rotation: 0 | 90 | 180 | 270 };
 
 /** Every sheet of the drawing, with its visible box and rotation, comments drawn in. */
-export function prepareSheets(source: PDFDocument): SourceSheet[] {
-  return source.getPages().map((page) => {
+export function prepareSheets(source: PDFDocument, turns?: Drawing['turns']): SourceSheet[] {
+  return source.getPages().map((page, i) => {
     drawCommentsIntoPage(source, page);
-    return { page, box: visibleBox(page), rotation: normalizeRotation(page.getRotation().angle) };
+    const turn = turns?.[i + 1] ?? 0;
+    return { page, box: visibleBox(page), rotation: normalizeRotation(page.getRotation().angle + turn) };
   });
 }

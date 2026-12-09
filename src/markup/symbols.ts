@@ -4,6 +4,7 @@
  * All values are PDF points around the symbol's anchor point.
  */
 import type { Markup, ValvePosition } from '@/model/types';
+import { calloutBounds } from './callout';
 import { bounds } from './geometry';
 import { type SymbolType, isPolylineType } from './ops';
 
@@ -19,23 +20,25 @@ export const SYMBOL_BOX: Record<SymbolType, [number, number, number, number]> = 
   joint: [-5.5, -9.5, 11, 19],
 };
 
-/** Symbol box after rotation (0 or 90 degrees), still relative to the anchor. */
-export function rotatedBox(type: SymbolType, rotation = 0): [number, number, number, number] {
-  const [x, y, w, h] = SYMBOL_BOX[type];
+/** Symbol box after rotation (0 or 90 degrees) and scaling, still relative to the anchor. */
+export function rotatedBox(type: SymbolType, rotation = 0, scale = 1): [number, number, number, number] {
+  const [bx, by, bw, bh] = SYMBOL_BOX[type];
+  const [x, y, w, h] = [bx * scale, by * scale, bw * scale, bh * scale];
   return rotation % 180 !== 0 ? [-(y + h), x, h, w] : [x, y, w, h];
 }
 
-/** Extent of a markup in drawing points, e.g. for clouding it. */
-export function markupBounds(m: Markup) {
+/** Extent of a markup in drawing points, e.g. for clouding it. scale is the drawing's symbol size. */
+export function markupBounds(m: Markup, scale = 1) {
   if (isPolylineType(m.type)) return bounds(m.points);
-  const [x, y, w, h] = rotatedBox(m.type as SymbolType, m.rotation);
+  if (m.type === 'callout') return calloutBounds(m.points, m.text, scale);
+  const [x, y, w, h] = rotatedBox(m.type, m.rotation, scale);
   const p = m.points[0];
   return { minX: p.x + x, minY: p.y + y, maxX: p.x + x + w, maxY: p.y + y + h };
 }
 
 /** Corners of the revision cloud drawn around a markup that a client comment refers to. */
-export function revisionCloudCorners(m: Markup, pad = 9) {
-  const b = markupBounds(m);
+export function revisionCloudCorners(m: Markup, pad = 9, scale = 1) {
+  const b = markupBounds(m, scale);
   return [
     { x: b.minX - pad, y: b.minY - pad },
     { x: b.maxX + pad, y: b.minY - pad },

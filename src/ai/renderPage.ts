@@ -4,7 +4,7 @@
  * so it also sends four zoomed, overlapping quarters, where small print is legible.
  */
 import type { DrawingText } from '@/markup/drawingText';
-import type { PDFPageProxy } from '@/pdf/pdf';
+import { type PDFPageProxy, pageViewport } from '@/pdf/pdf';
 import type { PageImage } from './types';
 
 /** Longest side of each image sent, px. */
@@ -18,9 +18,9 @@ const SCAN_TEXT_RUNS = 15;
 
 export const isScannedPage = (texts: DrawingText[]) => texts.length < SCAN_TEXT_RUNS;
 
-async function renderToCanvas(page: PDFPageProxy, longestPx: number): Promise<HTMLCanvasElement> {
-  const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: longestPx / Math.max(base.width, base.height) });
+async function renderToCanvas(page: PDFPageProxy, longestPx: number, turn: number): Promise<HTMLCanvasElement> {
+  const base = pageViewport(page, 1, turn);
+  const viewport = pageViewport(page, longestPx / Math.max(base.width, base.height), turn);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(viewport.width);
   canvas.height = Math.round(viewport.height);
@@ -42,10 +42,13 @@ function crop(source: HTMLCanvasElement, fx: number, fy: number, fw: number, fh:
   return out;
 }
 
-export async function renderPageImages(page: PDFPageProxy, scanned: boolean): Promise<PageImage[]> {
-  const canvases: { label: string; canvas: HTMLCanvasElement }[] = [{ label: 'Whole sheet', canvas: await renderToCanvas(page, IMAGE_PX) }];
+/** The sheet as the studio shows it (turned upright when the engineer turned it), so the model reads it the right way up. */
+export async function renderPageImages(page: PDFPageProxy, scanned: boolean, turn = 0): Promise<PageImage[]> {
+  const canvases: { label: string; canvas: HTMLCanvasElement }[] = [
+    { label: 'Whole sheet', canvas: await renderToCanvas(page, IMAGE_PX, turn) },
+  ];
   if (scanned) {
-    const big = await renderToCanvas(page, Math.round(IMAGE_PX / (0.5 + OVERLAP)));
+    const big = await renderToCanvas(page, Math.round(IMAGE_PX / (0.5 + OVERLAP)), turn);
     const size = 0.5 + OVERLAP;
     const far = 1 - size;
     // Each label says which part of the sheet it covers, so the model can give whole-sheet positions.

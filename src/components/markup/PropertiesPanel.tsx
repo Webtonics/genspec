@@ -2,10 +2,11 @@ import { Check, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
 import { groupByType, isPolylineType, isRotatable } from '@/markup/ops';
+import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
 import { MARKUP_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
 import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
 import { Button, IconButton } from '../ui/Button';
-import { clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, updateSelected } from './actions';
+import { clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
 import { acceptDraft } from './aiActions';
 import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
 import { useStudio } from './studioStore';
@@ -61,6 +62,7 @@ function CommitInput({
   multiline,
   placeholder,
   className,
+  autoFocus,
 }: {
   id: string;
   value: string;
@@ -68,9 +70,17 @@ function CommitInput({
   multiline?: boolean;
   placeholder?: string;
   className?: string;
+  autoFocus?: boolean;
 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
+  // Focus after the click that opened the field has finished: that click's own focus
+  // change (onto the drawing) would otherwise take it straight back.
+  useEffect(() => {
+    if (!autoFocus) return;
+    const timer = window.setTimeout(() => document.getElementById(id)?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [autoFocus, id]);
   const commit = () => text !== value && onCommit(text);
   const props = {
     id,
@@ -101,6 +111,7 @@ const POSITION_ORDER: ValvePosition[] = ['open', 'closed', 'locked open', 'locke
 function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
   const select = useStudio((s) => s.select);
   const isLine = isPolylineType(markup.type);
+  const isCallout = markup.type === 'callout';
   const p = markup.points[0];
 
   return (
@@ -135,6 +146,29 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
             Accept
           </Button>
         </div>
+      )}
+
+      {isCallout && (
+        <Field label="Note on the drawing" htmlFor="markup-text">
+          <CommitInput
+            id="markup-text"
+            multiline
+            autoFocus={!markup.text}
+            value={markup.text ?? ''}
+            placeholder={'e.g. 30" isolation valves with DBB arrangement and 1" drain'}
+            onCommit={(text) => updateSelected(job.id, { text })}
+          />
+          <p className="mt-1.5 text-xs text-muted">Enter saves, Shift+Enter starts a new line. An empty note is not printed.</p>
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={Boolean(markup.highlight)}
+              onChange={(e) => updateSelected(job.id, { highlight: e.target.checked })}
+              className="size-4 cursor-pointer accent-primary"
+            />
+            Highlight (yellow box), for an item that needs attention
+          </label>
+        </Field>
       )}
 
       <Field label="Tag" htmlFor="markup-tag">
@@ -179,31 +213,35 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         </Field>
       )}
 
-      <Field label="Test section" htmlFor="markup-section">
-        <select
-          id="markup-section"
-          value={markup.sectionId ?? ''}
-          onChange={(e) => updateSelected(job.id, { sectionId: e.target.value || undefined })}
-          className={cx(control, 'h-9 cursor-pointer')}
-        >
-          <option value="">Unassigned</option>
-          {job.sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {!isCallout && (
+        <Field label="Test section" htmlFor="markup-section">
+          <select
+            id="markup-section"
+            value={markup.sectionId ?? ''}
+            onChange={(e) => updateSelected(job.id, { sectionId: e.target.value || undefined })}
+            className={cx(control, 'h-9 cursor-pointer')}
+          >
+            <option value="">Unassigned</option>
+            {job.sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
 
-      <Field label="Notes" htmlFor="markup-notes">
-        <CommitInput
-          id="markup-notes"
-          multiline
-          value={markup.notes ?? ''}
-          placeholder="e.g. 600# spectacle blind, confirm rating"
-          onCommit={(notes) => updateSelected(job.id, { notes })}
-        />
-      </Field>
+      {!isCallout && (
+        <Field label="Notes" htmlFor="markup-notes">
+          <CommitInput
+            id="markup-notes"
+            multiline
+            value={markup.notes ?? ''}
+            placeholder="e.g. 600# spectacle blind, confirm rating"
+            onCommit={(notes) => updateSelected(job.id, { notes })}
+          />
+        </Field>
+      )}
 
       {isRotatable(markup.type) && (
         <Field label="Orientation">
@@ -221,8 +259,9 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         <p className="font-mono text-xs text-muted">
           {isLine
             ? `${markup.points.length} points, page ${markup.page}`
-            : `Page ${markup.page}, x ${p.x.toFixed(1)} pt, y ${p.y.toFixed(1)} pt`}
+            : `Page ${markup.page}, ${isCallout ? 'arrow at ' : ''}x ${p.x.toFixed(1)} pt, y ${p.y.toFixed(1)} pt`}
         </p>
+        {isCallout && <p className="mt-1 text-xs text-muted">Drag the note to move it with its arrow, or drag a square handle to move one end.</p>}
       </Field>
 
       <Button variant="danger" className="w-full border border-line" onClick={() => deleteSelected(job.id)}>
@@ -306,6 +345,7 @@ function MarkupList({ job }: { job: Job }) {
 function DrawingInfo({ job }: { job: Job }) {
   const upload = useDrawingUpload(job.id);
   if (!job.drawing) return null;
+  const scale = symbolScale(job.drawing);
   return (
     <div className="border-t border-line px-4 py-3">
       <div className="flex items-center gap-2.5">
@@ -324,6 +364,24 @@ function DrawingInfo({ job }: { job: Job }) {
       </div>
       {upload.error && <p className="mt-2 text-xs text-red-600">{upload.error}</p>}
       {upload.input}
+      <div className="mt-2.5 flex items-center gap-2">
+        <label htmlFor="symbol-scale" className="shrink-0 text-[11px] text-muted">
+          Symbol size
+        </label>
+        <select
+          id="symbol-scale"
+          value={scale}
+          onChange={(e) => setSymbolScale(job.id, Number(e.target.value))}
+          title="Smaller symbols and labels suit dense drawings. Applies on screen and in the test pack."
+          className={cx(control, 'h-7 min-w-0 flex-1 cursor-pointer px-1.5 text-xs')}
+        >
+          {SYMBOL_SCALES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }

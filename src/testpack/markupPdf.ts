@@ -14,8 +14,9 @@ import {
   setStrokingColor,
   setTextRenderingMode,
 } from 'pdf-lib';
+import { calloutLayout } from '@/markup/callout';
 import { cloudPath, polylinePath, pointAlong } from '@/markup/geometry';
-import { type SymbolType, isPolylineType } from '@/markup/ops';
+import { type SymbolType, isSymbolType } from '@/markup/ops';
 import {
   isClosed,
   labelPlacement,
@@ -103,48 +104,69 @@ export function haloText(cv: Canvas, text: string, x: number, y: number, size: n
   cv.text(text, x, y, { size, font: 'bold', color, align });
 }
 
-function drawPrims(cv: Canvas, prims: Prim[], at: Point, rotation: number) {
+/** Draw primitives around `at`, scaled (the drawing's symbol size) then rotated. */
+function drawPrims(cv: Canvas, prims: Prim[], at: Point, rotation: number, scale = 1) {
   const r = (rotation * Math.PI) / 180;
-  const cos = Math.cos(r);
-  const sin = Math.sin(r);
+  const cos = Math.cos(r) * scale;
+  const sin = Math.sin(r) * scale;
   const t = (p: Point): Point => ({ x: at.x + p.x * cos - p.y * sin, y: at.y + p.x * sin + p.y * cos });
+  const w = (width: number | undefined) => (width === undefined ? undefined : width * scale);
   for (const pr of prims) {
     if (pr.k === 'line') {
       const a = t(pr.a);
       const b = t(pr.b);
-      cv.line(a.x, a.y, b.x, b.y, { color: INK[pr.ink], width: pr.w });
+      cv.line(a.x, a.y, b.x, b.y, { color: INK[pr.ink], width: pr.w * scale });
     } else if (pr.k === 'circle') {
       const c = t(pr.c);
-      cv.circle(c.x, c.y, pr.r, { fill: pr.fill && INK[pr.fill], stroke: pr.stroke && INK[pr.stroke], width: pr.w });
+      cv.circle(c.x, c.y, pr.r * scale, { fill: pr.fill && INK[pr.fill], stroke: pr.stroke && INK[pr.stroke], width: w(pr.w) });
     } else {
       cv.path(polylinePath(pr.pts.map(t), pr.closed), 0, 0, {
         fill: pr.fill && INK[pr.fill],
         stroke: pr.stroke && INK[pr.stroke],
-        width: pr.w,
+        width: w(pr.w),
       });
     }
   }
 }
 
-function drawSymbol(cv: Canvas, m: Markup, at: Point) {
-  const type = m.type as SymbolType;
+function drawSymbol(cv: Canvas, m: Markup & { type: SymbolType }, at: Point, scale = 1) {
+  const type = m.type;
   const rotation = m.rotation ?? 0;
-  drawPrims(cv, shape(type, m.valvePosition), at, rotation);
+  drawPrims(cv, shape(type, m.valvePosition), at, rotation, scale);
 
+  const s = scale;
   if (type === 'gauge' || type === 'recorder') {
     const [letters, number] = splitInstrumentTag(m.tag);
-    cv.text(letters, at.x, at.y + (number ? -19.8 : -16.2), { size: number ? 6.6 : 7, font: 'bold', color: COLORS.instrument, align: 'center' });
-    if (number) cv.text(number, at.x, at.y - 12.6, { size: 5.6, font: 'bold', color: COLORS.instrument, align: 'center' });
+    cv.text(letters, at.x, at.y + (number ? -19.8 : -16.2) * s, { size: (number ? 6.6 : 7) * s, font: 'bold', color: COLORS.instrument, align: 'center' });
+    if (number) cv.text(number, at.x, at.y - 12.6 * s, { size: 5.6 * s, font: 'bold', color: COLORS.instrument, align: 'center' });
   }
   const label = labelPlacement(type, rotation);
-  if (label && m.tag) haloText(cv, m.tag, at.x + label.x, at.y + label.y, 7, COLORS.markup, label.anchor);
+  if (label && m.tag) haloText(cv, m.tag, at.x + label.x * s, at.y + label.y * s, 7 * s, COLORS.markup, label.anchor);
   if (type === 'valve') {
     const pos = positionPlacement(rotation);
-    haloText(cv, positionAbbrev(m.valvePosition), at.x + pos.x, at.y + pos.y, 5.6, COLORS.markup, pos.anchor);
+    haloText(cv, positionAbbrev(m.valvePosition), at.x + pos.x * s, at.y + pos.y * s, 5.6 * s, COLORS.markup, pos.anchor);
   }
 }
 
-function drawBoundary(cv: Canvas, m: Markup, origin: Point, sectionName?: string) {
+/** A note callout: leader with an open arrow, then the boxed note. An empty note prints nothing. */
+function drawCallout(cv: Canvas, m: Markup, origin: Point, scale = 1) {
+  if (!m.text?.trim()) return;
+  const L = calloutLayout(m.points, m.text, scale);
+  const o = (p: Point): Point => ({ x: origin.x + p.x, y: origin.y + p.y });
+  if (L.leader) {
+    const [a, b] = L.leader.map(o);
+    cv.line(a.x, a.y, b.x, b.y, { color: COLORS.markup, width: L.strokeWidth });
+  }
+  if (L.arrow) cv.path(polylinePath(L.arrow.map(o)), 0, 0, { stroke: COLORS.markup, width: L.strokeWidth });
+  cv.rect(origin.x + L.box.x, origin.y + L.box.y, L.box.width, L.box.height, {
+    fill: m.highlight ? COLORS.highlight : COLORS.white,
+    stroke: COLORS.markup,
+    width: L.strokeWidth,
+  });
+  for (const line of L.lines) cv.text(line.text, origin.x + line.x, origin.y + line.y, { size: L.fontSize, color: COLORS.markup });
+}
+
+function drawBoundary(cv: Canvas, m: Markup, origin: Point, sectionName?: string, scale = 1) {
   const closed = m.points.length >= 3;
   cv.path(cloudPath(m.points, closed), origin.x, origin.y, {
     stroke: COLORS.markup,
@@ -152,10 +174,10 @@ function drawBoundary(cv: Canvas, m: Markup, origin: Point, sectionName?: string
     ...(closed ? { fill: COLORS.markup, opacity: 0.045 } : {}),
   });
   const top = m.points.reduce((best, p) => (p.y < best.y ? p : best), m.points[0]);
-  haloText(cv, sectionName ? `${m.tag} · ${sectionName}` : m.tag, origin.x + top.x, origin.y + top.y - 9, 8, COLORS.markup);
+  haloText(cv, sectionName ? `${m.tag} · ${sectionName}` : m.tag, origin.x + top.x, origin.y + top.y - 9 * scale, 8 * scale, COLORS.markup);
 }
 
-function drawPurgeRoute(cv: Canvas, m: Markup, origin: Point) {
+function drawPurgeRoute(cv: Canvas, m: Markup, origin: Point, scale = 1) {
   const d = polylinePath(m.points);
   cv.path(d, origin.x, origin.y, { stroke: COLORS.highlight, width: 9, strokeOpacity: 0.45, round: true });
   cv.path(d, origin.x, origin.y, { stroke: COLORS.markup, width: 1.6, dash: [6, 4] });
@@ -169,21 +191,23 @@ function drawPurgeRoute(cv: Canvas, m: Markup, origin: Point) {
     fill: COLORS.markup,
   });
   const mid = pointAlong(m.points, 0.5).point;
-  haloText(cv, m.tag, origin.x + mid.x, origin.y + mid.y - 9, 7.5, COLORS.markup, 'middle');
+  haloText(cv, m.tag, origin.x + mid.x, origin.y + mid.y - 9 * scale, 7.5 * scale, COLORS.markup, 'middle');
 }
+
+const isSymbolMarkup = (m: Markup): m is Markup & { type: SymbolType } => isSymbolType(m.type);
 
 /**
  * Draw markups whose page coordinates (points from the drawing's top-left) are
- * placed at `origin` on the canvas. Lines go under symbols, as in the studio.
+ * placed at `origin` on the canvas. Lines go under symbols and callouts on top,
+ * as in the studio. scale is the drawing's symbol size.
  */
-export function drawMarkups(cv: Canvas, markups: Markup[], origin: Point, sectionNames: Map<string, string>) {
-  const lines = markups.filter((m) => isPolylineType(m.type));
-  const symbols = markups.filter((m) => !isPolylineType(m.type));
-  for (const m of lines) {
-    if (m.type === 'boundary') drawBoundary(cv, m, origin, m.sectionId ? sectionNames.get(m.sectionId) : undefined);
-    else drawPurgeRoute(cv, m, origin);
+export function drawMarkups(cv: Canvas, markups: Markup[], origin: Point, sectionNames: Map<string, string>, scale = 1) {
+  for (const m of markups) {
+    if (m.type === 'boundary') drawBoundary(cv, m, origin, m.sectionId ? sectionNames.get(m.sectionId) : undefined, scale);
+    else if (m.type === 'purgeRoute') drawPurgeRoute(cv, m, origin, scale);
   }
-  for (const m of symbols) drawSymbol(cv, m, { x: origin.x + m.points[0].x, y: origin.y + m.points[0].y });
+  for (const m of markups.filter(isSymbolMarkup)) drawSymbol(cv, m, { x: origin.x + m.points[0].x, y: origin.y + m.points[0].y }, scale);
+  for (const m of markups) if (m.type === 'callout') drawCallout(cv, m, origin, scale);
 }
 
 /** Revision delta: triangle with the revision letter, centred at (cx, cy). */
@@ -206,8 +230,8 @@ export function revisionTriangle(cv: Canvas, cx: number, cy: number, rev: string
 }
 
 /** Revision cloud around a markup with the revision delta at its top right corner. */
-export function cloudMarkup(cv: Canvas, m: Markup, origin: Point, rev: string) {
-  const pts = revisionCloudCorners(m);
+export function cloudMarkup(cv: Canvas, m: Markup, origin: Point, rev: string, scale = 1) {
+  const pts = revisionCloudCorners(m, 9, scale);
   cv.path(cloudPath(pts, true, 9), origin.x, origin.y, { stroke: COLORS.markup, width: 1.4 });
   revisionTriangle(cv, origin.x + pts[1].x + 4, origin.y + pts[1].y - 4, rev, 14);
 }

@@ -1,9 +1,23 @@
-import { ChevronLeft, ChevronRight, Hand, Maximize, MousePointer2, PanelBottomOpen, Redo2, ScanText, Shapes, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Hand,
+  Maximize,
+  MousePointer2,
+  PanelBottomOpen,
+  Redo2,
+  RotateCwSquare,
+  ScanText,
+  Shapes,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 import type { Job } from '@/model/types';
 import { useCanRedo, useCanUndo } from '@/store/markupHistoryStore';
-import { stepHistory } from './actions';
+import { stepHistory, turnSheet } from './actions';
 import { MarkupIcon } from './MarkupGlyph';
 import { NARROW_QUERY, useStudio } from './studioStore';
 import { TOOL_GROUPS, type ToolDef } from './tools';
@@ -172,6 +186,13 @@ export function StudioToolbar({ job }: { job: Job }) {
         </ActionButton>
         <ActionButton label="Fit page (0)" onClick={requestFit} className="max-sm:hidden">
           <Maximize size={17} />
+        </ActionButton>
+        <ActionButton
+          label="Turn sheet 90° clockwise, for a drawing scanned sideways"
+          disabled={!job.drawing}
+          onClick={() => void turnSheet(job.id)}
+        >
+          <RotateCwSquare size={18} />
         </ActionButton>
         <Divider className="max-sm:hidden" />
         <ActionButton label={showLegend ? 'Hide legend' : 'Show legend'} active={showLegend} onClick={toggleLegend}>

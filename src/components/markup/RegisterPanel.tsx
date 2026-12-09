@@ -9,6 +9,7 @@ import type { DrawingRegister } from '@/ai/types';
 import { cx } from '@/lib/cx';
 import { fmtDate, fmtValue, plural } from '@/lib/format';
 import type { DrawingText } from '@/markup/drawingText';
+import { pageTurn } from '@/markup/sheet';
 import { MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, Point } from '@/model/types';
 import { drawingKey } from '@/pdf/pdf';
@@ -36,19 +37,16 @@ export function RegisterPanel({ job }: { job: Job }) {
   const pageNumber = useStudio((s) => s.pageNumber);
   const setPanel = useStudio((s) => s.setPanel);
   const { doc } = usePdfDocument(job.drawing);
-  const { page, texts } = usePdfPage(doc, pageNumber);
-  const cached = useCachedRegister(job.id, pageNumber, job.drawing ? drawingKey(job.drawing) : undefined);
+  const turn = pageTurn(job.drawing, pageNumber);
+  const { page, texts, size } = usePdfPage(doc, pageNumber, turn);
+  const cached = useCachedRegister(job.id, pageNumber, job.drawing ? drawingKey(job.drawing) : undefined, turn);
   const run = useAiRuns((s) => s.runs[registerKey(job.id, pageNumber)]);
   const busy = run?.phase === 'render' || run?.phase === 'read';
   const canRead = Boolean(job.drawing && status?.enabled) && !busy;
   const read = () => readPage(job.id, pageNumber);
   const readAndMarkUp = () => readPage(job.id, pageNumber, { thenMarkUp: true });
   const scanned = page ? isScannedPage(texts) : false;
-  const pageSize = useMemo<PageSize | undefined>(() => {
-    if (!page) return undefined;
-    const { width, height } = page.getViewport({ scale: 1 });
-    return { width, height };
-  }, [page]);
+  const pageSize: PageSize | undefined = size;
 
   return (
     <aside

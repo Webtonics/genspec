@@ -9,15 +9,17 @@ import {
   type SymbolType,
   createMarkup,
   deleteMarkup,
-  isPolylineType,
+  isDraftType,
   isRotatable,
   nextRotation,
   updateMarkup,
 } from '@/markup/ops';
+import { pageTurn, turnMarkups, withPageTurn } from '@/markup/sheet';
 import type { Job, Point } from '@/model/types';
+import { loadPdf, pageViewport } from '@/pdf/pdf';
 import { useJobStore } from '@/store/jobStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
-import { useStudio } from './studioStore';
+import { NARROW_QUERY, useStudio } from './studioStore';
 
 const getJob = (jobId: string) => useJobStore.getState().jobs.find((j) => j.id === jobId);
 const commit = (jobId: string, next: Job['markups']) => useMarkupHistory.getState().commit(jobId, next);
@@ -54,21 +56,66 @@ export function placeSymbol(jobId: string, type: SymbolType, point: Point, texts
   studio.select(markup.id);
 }
 
-/** Finish the boundary or purge route being drawn. Needs at least two distinct points. */
+/**
+ * Finish the boundary, purge route or callout being drawn. Needs at least two
+ * distinct points. A new callout opens its properties, ready to type the note.
+ */
 export function finishDraft(jobId: string) {
   const studio = useStudio.getState();
   const job = getJob(jobId);
   const points = dedupePoints(studio.draft, 4 / studio.zoom);
   studio.setDraft([]);
-  if (!job || !isPolylineType(studio.tool) || points.length < 2) return;
+  if (!job || !isDraftType(studio.tool) || points.length < 2) return;
+  const callout = studio.tool === 'callout';
   const { markups, markup } = createMarkup(job.markups, {
     type: studio.tool,
     page: studio.pageNumber,
-    points,
-    sectionId: sectionForNewMarkups(job, studio.newSectionId),
+    points: callout ? points.slice(0, 2) : points,
+    // A note is about the drawing, not a test section.
+    sectionId: callout ? undefined : sectionForNewMarkups(job, studio.newSectionId),
   });
   commit(jobId, markups);
   studio.select(markup.id);
+  if (callout) {
+    studio.setPanel('properties');
+    if (window.matchMedia?.(NARROW_QUERY).matches) studio.setSheetOpen(true);
+  }
+}
+
+/**
+ * Turn the current sheet a quarter clockwise, for a drawing scanned sideways.
+ * Markups on it (and in undo history) turn with it, so each stays on its item;
+ * the export prints the sheet the same way. The PDF itself is not changed.
+ */
+export async function turnSheet(jobId: string) {
+  const job = getJob(jobId);
+  if (!job?.drawing) return;
+  const studio = useStudio.getState();
+  const pageNumber = studio.pageNumber;
+  const turn = pageTurn(job.drawing, pageNumber);
+  const doc = await loadPdf(job.drawing);
+  const viewport = pageViewport(await doc.getPage(pageNumber), 1, turn);
+  const size = { width: viewport.width, height: viewport.height };
+  const latest = getJob(jobId);
+  if (!latest?.drawing) return;
+  const turnAll = (markups: Job['markups']) => turnMarkups(markups, pageNumber, size);
+  useMarkupHistory.getState().transform(jobId, turnAll);
+  useJobStore.getState().updateJob(jobId, {
+    drawing: withPageTurn(latest.drawing, pageNumber, turn + 90),
+    markups: turnAll(latest.markups),
+  });
+  studio.setDraft([]);
+  studio.requestFit();
+}
+
+/** Symbol and label size for this job's drawing (1 = standard). */
+export function setSymbolScale(jobId: string, scale: number) {
+  const job = getJob(jobId);
+  if (!job?.drawing) return;
+  const drawing = { ...job.drawing };
+  if (scale === 1) delete drawing.symbolScale;
+  else drawing.symbolScale = scale;
+  useJobStore.getState().updateJob(jobId, { drawing });
 }
 
 export function updateSelected(jobId: string, patch: MarkupPatch) {

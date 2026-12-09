@@ -2,7 +2,8 @@ import { Check, LoaderCircle, Shapes, Trash, Undo2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import { bounds } from '@/markup/geometry';
-import { isPolylineType } from '@/markup/ops';
+import { isDraftType } from '@/markup/ops';
+import { pageTurn } from '@/markup/sheet';
 import { cx } from '@/lib/cx';
 import { MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, MarkupType } from '@/model/types';
@@ -23,7 +24,9 @@ const PAD_NARROW = 12;
 export function DrawingViewer({ job }: { job: Job }) {
   const { doc, error } = usePdfDocument(job.drawing);
   const pageNumber = useStudio((s) => s.pageNumber);
-  const { page, size, texts } = usePdfPage(doc, pageNumber);
+  const turn = pageTurn(job.drawing, pageNumber);
+  const { page, size, texts } = usePdfPage(doc, pageNumber, turn);
+  const sheetKey = `${pageNumber}:${turn}`;
   const zoom = useStudio((s) => s.zoom);
   const fitNonce = useStudio((s) => s.fitNonce);
   const focus = useStudio((s) => s.focus);
@@ -34,7 +37,7 @@ export function DrawingViewer({ job }: { job: Job }) {
   const prevZoom = useRef(zoom);
   const fittedFor = useRef(-1);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  const [renderedPage, setRenderedPage] = useState<number | null>(null);
+  const [renderedSheet, setRenderedSheet] = useState<string | null>(null);
 
   // Track the visible area.
   useLayoutEffect(() => {
@@ -123,7 +126,7 @@ export function DrawingViewer({ job }: { job: Job }) {
   }, [locate, size, pageNumber]);
 
   const offset = offsetAt(zoom);
-  const ready = renderedPage === pageNumber;
+  const ready = renderedSheet === sheetKey;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -144,7 +147,7 @@ export function DrawingViewer({ job }: { job: Job }) {
                 className="absolute bg-sheet shadow-[0_10px_40px_rgb(0_0_0/0.22)] ring-1 ring-black/10"
                 style={{ left: offset.x, top: offset.y, width: pageW, height: pageH }}
               >
-                <PdfCanvas key={pageNumber} page={page} zoom={zoom} onRendered={() => setRenderedPage(pageNumber)} />
+                <PdfCanvas key={sheetKey} page={page} zoom={zoom} turn={turn} onRendered={() => setRenderedSheet(sheetKey)} />
                 <MarkupOverlay job={job} size={size} texts={texts} scrollRef={scrollRef} />
                 {locate && locate.page === pageNumber && (
                   <LocatePulse key={locate.nonce} x={locate.point.x * zoom} y={locate.point.y * zoom} label={locate.label} />
@@ -211,6 +214,7 @@ const LEGEND_LABELS: Record<MarkupType, string> = {
   joint: 'Joint',
   gauge: 'Gauge',
   recorder: 'Recorder',
+  callout: 'Note',
 };
 
 const LEGEND_TYPES = TOOLS.map((t) => t.tool).filter((t): t is MarkupType => t !== 'select' && t !== 'pan');
@@ -271,7 +275,7 @@ function DraftBar({ jobId }: { jobId: string }) {
   const tool = useStudio((s) => s.tool);
   const draft = useStudio((s) => s.draft);
   const setDraft = useStudio((s) => s.setDraft);
-  if (!draft.length || !isPolylineType(tool)) return null;
+  if (!draft.length || !isDraftType(tool)) return null;
   return (
     <div
       data-testid="draft-bar"
@@ -352,7 +356,11 @@ function StatusBar() {
 
   const hint = spaceHeld
     ? 'Release Space to go back to the tool.'
-    : draftLength
+    : draftLength && tool === 'callout'
+      ? touch
+        ? 'Now tap where the note goes.'
+        : 'Now click where the note goes. Esc cancels.'
+      : draftLength
       ? touch
         ? `${points} Keep tapping, then tap Finish.`
         : `${points} Keep clicking, then double-click or Enter to finish. Esc cancels.`

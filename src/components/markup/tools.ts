@@ -67,6 +67,15 @@ export const TOOL_GROUPS: ToolDef[][] = [
     def('gauge', 'Gauge', 'G', 'Click where a temporary pressure gauge connects.'),
     def('recorder', 'Recorder', 'C', 'Click where a temporary pressure recorder connects.'),
   ],
+  [
+    def(
+      'callout',
+      'Note',
+      'N',
+      'Click the item the note is about, then click where the note goes. Type it in the panel.',
+      'Tap the item the note is about, then tap where the note goes. Type it in the panel.',
+    ),
+  ],
 ];
 
 export const TOOLS: ToolDef[] = TOOL_GROUPS.flat();

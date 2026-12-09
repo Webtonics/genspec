@@ -12,6 +12,12 @@ type HistoryState = {
   commit: (jobId: string, next: Markup[]) => void;
   undo: (jobId: string) => void;
   redo: (jobId: string) => void;
+  /**
+   * Apply the same change to every saved state, for edits that are not undoable
+   * themselves but move markups, such as turning a sheet. Undo then steps back
+   * through earlier edits without undoing the turn.
+   */
+  transform: (jobId: string, fn: (markups: Markup[]) => Markup[]) => void;
 };
 
 const empty: History = { past: [], future: [] };
@@ -49,6 +55,12 @@ export const useMarkupHistory = create<HistoryState>()((set, get) => ({
     const [next, ...rest] = h.future;
     set({ byJob: { ...get().byJob, [jobId]: { past: [...h.past, current].slice(-LIMIT), future: rest } } });
     writeMarkups(jobId, next);
+  },
+
+  transform: (jobId, fn) => {
+    const h = get().byJob[jobId];
+    if (!h) return;
+    set({ byJob: { ...get().byJob, [jobId]: { past: h.past.map(fn), future: h.future.map(fn) } } });
   },
 }));
 

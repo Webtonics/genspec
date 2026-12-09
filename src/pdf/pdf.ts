@@ -7,11 +7,21 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { type DrawingText, placeTextRun } from '@/markup/drawingText';
 import { type Matrix, type PathOps, type Segment, segmentsFromOperatorList } from '@/markup/lineSnap';
+import { normalizeRotation } from '@/markup/sheet';
 import type { Drawing } from '@/model/types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export type { PDFDocumentProxy, PDFPageProxy };
+
+/**
+ * The page as GenSpec shows it: its own rotation plus the engineer's extra turn
+ * (for sheets scanned sideways). Every screen, text and line reading goes through
+ * this, so markups stay in one coordinate system whatever the turn.
+ */
+export function pageViewport(page: PDFPageProxy, scale: number, turn = 0) {
+  return page.getViewport({ scale, rotation: normalizeRotation(page.rotate + turn) });
+}
 
 export function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -85,8 +95,8 @@ export async function renderThumbnails(bytes: Uint8Array, width = 260): Promise<
 }
 
 /** Text runs on a page, centred, in page points from the top-left (the markup coordinate system). */
-export async function extractPageText(page: PDFPageProxy): Promise<DrawingText[]> {
-  const viewport = page.getViewport({ scale: 1 });
+export async function extractPageText(page: PDFPageProxy, turn = 0): Promise<DrawingText[]> {
+  const viewport = pageViewport(page, 1, turn);
   const content = await page.getTextContent();
   const out: DrawingText[] = [];
   for (const item of content.items) {
@@ -98,8 +108,8 @@ export async function extractPageText(page: PDFPageProxy): Promise<DrawingText[]
 }
 
 /** The page's linework as straight segments in page points from the top-left, for snapping markups onto lines. */
-export async function extractPageSegments(page: PDFPageProxy): Promise<Segment[]> {
-  const viewport = page.getViewport({ scale: 1 });
+export async function extractPageSegments(page: PDFPageProxy, turn = 0): Promise<Segment[]> {
+  const viewport = pageViewport(page, 1, turn);
   const list = await page.getOperatorList();
   return segmentsFromOperatorList(list.fnArray, list.argsArray, pdfjs.OPS as unknown as PathOps, viewport.transform as Matrix);
 }

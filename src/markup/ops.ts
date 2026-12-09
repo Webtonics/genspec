@@ -8,9 +8,16 @@ import { bounds, roundPoint } from './geometry';
 import { retag } from './tags';
 
 export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute'>;
-export type SymbolType = Exclude<MarkupType, PolylineType>;
+/** Markups drawn from points clicked one after another: polylines and callouts. */
+export type DraftType = PolylineType | 'callout';
+export type SymbolType = Exclude<MarkupType, DraftType>;
 
 export const isPolylineType = (type: string): type is PolylineType => type === 'boundary' || type === 'purgeRoute';
+export const isDraftType = (type: string): type is DraftType => isPolylineType(type) || type === 'callout';
+export const isSymbolType = (type: string): type is SymbolType => !isDraftType(type) && type !== 'select' && type !== 'pan';
+
+/** A callout is finished by its second click (arrow tip, then text box); polylines take as many as the engineer wants. */
+export const draftPointsToFinish = (type: DraftType): number | null => (type === 'callout' ? 2 : null);
 
 /** Symbols that sit across a pipe and need turning on vertical lines. */
 export const isRotatable = (type: MarkupType) => type === 'valve' || type === 'blind' || type === 'joint';
@@ -26,6 +33,8 @@ export type NewMarkup = {
   /** A known tag, e.g. read from the drawing. Stored as locked. */
   tag?: string;
   valvePosition?: ValvePosition;
+  /** Callout note. */
+  text?: string;
 };
 
 export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Markup[]; markup: Markup } {
@@ -39,6 +48,7 @@ export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Mar
     ...(tag ? { tagLocked: true } : {}),
     ...(init.sectionId ? { sectionId: init.sectionId } : {}),
     ...(init.type === 'valve' ? { valvePosition: init.valvePosition ?? DEFAULT_VALVE_POSITION } : {}),
+    ...(init.text?.trim() ? { text: init.text } : {}),
   };
   const next = retag([...markups, markup]);
   return { markups: next, markup: next[next.length - 1] };
@@ -63,6 +73,8 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if (patch.points) updated.points = patch.points.map(roundPoint);
     if ('sectionId' in patch && !patch.sectionId) delete updated.sectionId;
     if ('notes' in patch && !patch.notes?.trim()) delete updated.notes;
+    if ('text' in patch && !patch.text?.trim()) delete updated.text;
+    if ('highlight' in patch && !patch.highlight) delete updated.highlight;
     return updated;
   });
   return retag(next);

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { PDFPageProxy } from '@/pdf/pdf';
+import { type PDFPageProxy, pageViewport } from '@/pdf/pdf';
 import { useUiStore } from '@/store/uiStore';
 
 /** Browsers cap canvas size; stay under ~16 megapixels however far the user zooms. */
@@ -10,7 +10,18 @@ const MAX_PIXELS = 16_000_000;
  * an offscreen canvas and swaps it in when done, so zooming never flashes white;
  * in between, the old bitmap is stretched by CSS. Re-renders are debounced.
  */
-export function PdfCanvas({ page, zoom, onRendered }: { page: PDFPageProxy; zoom: number; onRendered?: () => void }) {
+export function PdfCanvas({
+  page,
+  zoom,
+  turn = 0,
+  onRendered,
+}: {
+  page: PDFPageProxy;
+  zoom: number;
+  /** The engineer's extra turn for this sheet, degrees clockwise. */
+  turn?: number;
+  onRendered?: () => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const firstRender = useRef(true);
   const mode = useUiStore((s) => s.mode);
@@ -24,11 +35,11 @@ export function PdfCanvas({ page, zoom, onRendered }: { page: PDFPageProxy; zoom
     let task: ReturnType<PDFPageProxy['render']> | undefined;
 
     const run = () => {
-      const base = page.getViewport({ scale: 1 });
+      const base = pageViewport(page, 1, turn);
       let scale = zoom * (window.devicePixelRatio || 1);
       const pixels = base.width * base.height * scale * scale;
       if (pixels > MAX_PIXELS) scale *= Math.sqrt(MAX_PIXELS / pixels);
-      const viewport = page.getViewport({ scale });
+      const viewport = pageViewport(page, scale, turn);
       const offscreen = document.createElement('canvas');
       offscreen.width = Math.ceil(viewport.width);
       offscreen.height = Math.ceil(viewport.height);
@@ -55,7 +66,7 @@ export function PdfCanvas({ page, zoom, onRendered }: { page: PDFPageProxy; zoom
       window.clearTimeout(timer);
       task?.cancel();
     };
-  }, [page, zoom]);
+  }, [page, zoom, turn]);
 
   return (
     <canvas

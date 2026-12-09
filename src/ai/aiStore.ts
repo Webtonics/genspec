@@ -7,6 +7,8 @@ export type CachedRegister = {
   /** Fingerprint of the drawing it was read from: a new upload makes it stale. */
   drawingKey: string;
   page: number;
+  /** The sheet's extra turn when it was read: positions are for that orientation. Missing means none. */
+  turn?: number;
   register: DrawingRegister;
   model: string;
   at: string;
@@ -42,7 +44,11 @@ export const useAiStore = create<AiState>()(
 );
 
 /** The saved read for this job page, if it came from the drawing now attached. */
-export function useCachedRegister(jobId: string, page: number, drawingKey: string | undefined): CachedRegister | undefined {
+/** A register read from this drawing, with the sheet turned as it is now (turning it after reading means reading again). */
+export const isCurrentRegister = (entry: CachedRegister | undefined, drawingKey: string | undefined, turn: number) =>
+  Boolean(entry && entry.drawingKey === drawingKey && (entry.turn ?? 0) === turn);
+
+export function useCachedRegister(jobId: string, page: number, drawingKey: string | undefined, turn = 0): CachedRegister | undefined {
   const entry = useAiStore((s) => s.registers[registerKey(jobId, page)]);
-  return entry && entry.drawingKey === drawingKey ? entry : undefined;
+  return isCurrentRegister(entry, drawingKey, turn) ? entry : undefined;
 }

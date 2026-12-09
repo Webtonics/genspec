@@ -112,4 +112,11 @@ describe('test pack with a rotated client drawing', () => {
     expect(s.box).toEqual({ left: 20, bottom: 30, right: 575, top: 812 });
     expect(s.rotation).toBe(270);
   });
+
+  it('adds the turn the engineer gave a sheet scanned sideways', async () => {
+    const doc = await sheet(270);
+    expect(prepareSheets(doc, { 1: 90 })[0].rotation).toBe(0);
+    expect(prepareSheets(await sheet(0), { 1: 270 })[0].rotation).toBe(270);
+    expect(prepareSheets(await sheet(0), { 2: 90 })[0].rotation).toBe(0);
+  });
 });

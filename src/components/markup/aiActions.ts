@@ -5,11 +5,12 @@
  * through undo history like any other edit.
  */
 import { create } from 'zustand';
-import { registerKey, useAiStore } from '@/ai/aiStore';
+import { isCurrentRegister, registerKey, useAiStore } from '@/ai/aiStore';
 import { type Skipped, acceptDrafts, planAutoMarkup, removeDrafts } from '@/ai/autoMarkup';
 import { readDrawing } from '@/ai/client';
 import { isScannedPage, renderPageImages } from '@/ai/renderPage';
-import { drawingKey, extractPageSegments, extractPageText, loadPdf } from '@/pdf/pdf';
+import { pageTurn } from '@/markup/sheet';
+import { drawingKey, extractPageSegments, extractPageText, loadPdf, pageViewport } from '@/pdf/pdf';
 import type { Markup } from '@/model/types';
 import { useJobStore } from '@/store/jobStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
@@ -32,16 +33,17 @@ async function openPage(jobId: string, pageNumber: number) {
   if (!job?.drawing) throw new Error('This job has no drawing.');
   const doc = await loadPdf(job.drawing);
   const page = await doc.getPage(pageNumber);
-  const viewport = page.getViewport({ scale: 1 });
-  const texts = await extractPageText(page).catch(() => []);
-  return { job, drawing: job.drawing, page, texts, size: { width: viewport.width, height: viewport.height } };
+  const turn = pageTurn(job.drawing, pageNumber);
+  const viewport = pageViewport(page, 1, turn);
+  const texts = await extractPageText(page, turn).catch(() => []);
+  return { job, drawing: job.drawing, page, turn, texts, size: { width: viewport.width, height: viewport.height } };
 }
 
 /** The saved register for a job page, if it was read from the drawing now attached. */
 function cachedRegister(jobId: string, pageNumber: number) {
   const job = getJob(jobId);
   const entry = useAiStore.getState().registers[registerKey(jobId, pageNumber)];
-  return job?.drawing && entry && entry.drawingKey === drawingKey(job.drawing) ? entry : undefined;
+  return job?.drawing && isCurrentRegister(entry, drawingKey(job.drawing), pageTurn(job.drawing, pageNumber)) ? entry : undefined;
 }
 
 export const hasRegister = (jobId: string, pageNumber: number) => Boolean(cachedRegister(jobId, pageNumber));
@@ -54,8 +56,8 @@ export async function readPage(jobId: string, pageNumber: number, o: { thenMarkU
   const started = Date.now();
   setRun(key, { phase: 'render', started });
   try {
-    const { job, drawing, page, texts, size } = await openPage(jobId, pageNumber);
-    const images = await renderPageImages(page, isScannedPage(texts));
+    const { job, drawing, page, turn, texts, size } = await openPage(jobId, pageNumber);
+    const images = await renderPageImages(page, isScannedPage(texts), turn);
     setRun(key, { phase: 'read', started });
     const res = await readDrawing({
       images,
@@ -66,6 +68,7 @@ export async function readPage(jobId: string, pageNumber: number, o: { thenMarkU
     useAiStore.getState().saveRegister(jobId, {
       drawingKey: drawingKey(drawing),
       page: pageNumber,
+      ...(turn ? { turn } : {}),
       register: res.register,
       model: res.model,
       at: new Date().toISOString(),
@@ -84,8 +87,8 @@ export async function markUpForMe(jobId: string, pageNumber: number): Promise<Ma
   if (!entry) return null;
   setRun(key, { phase: 'markup', started: Date.now() });
   try {
-    const { page, texts, size } = await openPage(jobId, pageNumber);
-    const segments = await extractPageSegments(page).catch(() => []);
+    const { page, turn, texts, size } = await openPage(jobId, pageNumber);
+    const segments = await extractPageSegments(page, turn).catch(() => []);
     const job = getJob(jobId);
     if (!job) return null;
     const result = planAutoMarkup({

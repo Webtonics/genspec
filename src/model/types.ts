@@ -16,6 +16,13 @@ export type Drawing = {
   fileName: string;
   pdfBase64: string;
   pageCount: number;
+  /**
+   * Extra clockwise turn per page (1-based), in degrees, for sheets scanned sideways.
+   * Applied on top of the PDF's own rotation, on screen and in the test pack.
+   */
+  turns?: Record<number, number>;
+  /** Size of markup symbols and their labels on this drawing, 1 = standard. Smaller suits dense drawings. */
+  symbolScale?: number;
 };
 
 export type Job = {
@@ -85,7 +92,8 @@ export type MarkupType =
   | 'recorder'
   | 'valve'
   | 'purgeRoute'
-  | 'joint';
+  | 'joint'
+  | 'callout';
 
 export type ValvePosition = 'open' | 'closed' | 'locked closed' | 'locked open';
 
@@ -101,10 +109,17 @@ export type Markup = {
   type: MarkupType;
   /** 1-based page number in the drawing. */
   page: number;
-  /** Symbols use one point; boundary and purgeRoute are polylines. */
+  /**
+   * Symbols use one point; boundary and purgeRoute are polylines. A callout has two:
+   * the arrow tip, then the top-left corner of its text box.
+   */
   points: Point[];
-  /** Auto-numbered per type: B1.., V1.., D1.., F1, PI-101.., PR-101.., MV-1.., J-001.. */
+  /** Auto-numbered per type: B1.., V1.., D1.., F1, PI-101.., PR-101.., MV-1.., J-001.., N1.. */
   tag: string;
+  /** Callout only: the note printed on the drawing. */
+  text?: string;
+  /** Callout only: yellow box, for an item that needs attention. */
+  highlight?: boolean;
   valvePosition?: ValvePosition;
   sectionId?: string;
   notes?: string;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DrawingText } from '@/markup/drawingText';
 import type { Drawing } from '@/model/types';
-import { type PDFDocumentProxy, type PDFPageProxy, drawingKey, extractPageText, loadPdf } from './pdf';
+import { type PDFDocumentProxy, type PDFPageProxy, drawingKey, extractPageText, loadPdf, pageViewport } from './pdf';
 
 type DocState = { key?: string; doc?: PDFDocumentProxy; error?: string };
 
@@ -28,10 +28,17 @@ export function usePdfDocument(drawing: Drawing | undefined): { doc?: PDFDocumen
 
 export type PageSize = { width: number; height: number };
 
-type PageState = { doc?: PDFDocumentProxy; pageNumber?: number; page?: PDFPageProxy; size?: PageSize; texts: DrawingText[] };
+type PageState = {
+  doc?: PDFDocumentProxy;
+  pageNumber?: number;
+  turn?: number;
+  page?: PDFPageProxy;
+  size?: PageSize;
+  texts: DrawingText[];
+};
 
-/** One page of a loaded PDF with its size in points and its text runs. */
-export function usePdfPage(doc: PDFDocumentProxy | undefined, pageNumber: number) {
+/** One page of a loaded PDF, turned as the engineer set it, with its size in points and its text runs. */
+export function usePdfPage(doc: PDFDocumentProxy | undefined, pageNumber: number, turn = 0) {
   const [state, setState] = useState<PageState>({ texts: [] });
 
   useEffect(() => {
@@ -39,16 +46,16 @@ export function usePdfPage(doc: PDFDocumentProxy | undefined, pageNumber: number
     let cancelled = false;
     (async () => {
       const page = await doc.getPage(Math.min(Math.max(pageNumber, 1), doc.numPages));
-      const viewport = page.getViewport({ scale: 1 });
-      const texts = await extractPageText(page).catch(() => []);
+      const viewport = pageViewport(page, 1, turn);
+      const texts = await extractPageText(page, turn).catch(() => []);
       if (!cancelled) {
-        setState({ doc, pageNumber, page, size: { width: viewport.width, height: viewport.height }, texts });
+        setState({ doc, pageNumber, turn, page, size: { width: viewport.width, height: viewport.height }, texts });
       }
     })().catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [doc, pageNumber]);
+  }, [doc, pageNumber, turn]);
 
-  return state.doc === doc && state.pageNumber === pageNumber ? state : { texts: [] as DrawingText[] };
+  return state.doc === doc && state.pageNumber === pageNumber && state.turn === turn ? state : { texts: [] as DrawingText[] };
 }

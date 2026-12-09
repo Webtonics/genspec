@@ -4,8 +4,9 @@
  * blue (cyan in SCADA), so the overlay follows the display mode.
  */
 import type { ReactNode } from 'react';
+import { CALLOUT_FONT, calloutLayout } from '@/markup/callout';
 import { cloudPath, polylinePath, pointAlong } from '@/markup/geometry';
-import type { SymbolType } from '@/markup/ops';
+import { type SymbolType, isSymbolType } from '@/markup/ops';
 import {
   SYMBOL_BOX,
   isClosed,
@@ -136,6 +137,7 @@ export function SymbolGlyph({
   rotation = 0,
   point,
   showLabel = true,
+  scale = 1,
   children,
 }: {
   type: SymbolType;
@@ -144,6 +146,8 @@ export function SymbolGlyph({
   rotation?: number;
   point: Point;
   showLabel?: boolean;
+  /** The drawing's symbol size: symbol and labels together. */
+  scale?: number;
   /** Extra layers drawn under the symbol, e.g. hover and selection. */
   children?: ReactNode;
 }) {
@@ -151,7 +155,7 @@ export function SymbolGlyph({
   const pos = positionPlacement(rotation);
   const [letters, number] = splitInstrumentTag(tag);
   return (
-    <g transform={`translate(${point.x} ${point.y})`}>
+    <g transform={`translate(${point.x} ${point.y})${scale !== 1 ? ` scale(${scale})` : ''}`}>
       {children}
       <g transform={rotation ? `rotate(${rotation})` : undefined}>
         <SymbolShape type={type} valvePosition={valvePosition} />
@@ -183,7 +187,7 @@ export function SymbolGlyph({
 }
 
 /** Test boundary: red revision cloud, closed and lightly tinted once it has three or more points. */
-export function BoundaryGlyph({ points, label }: { points: Point[]; label?: string }) {
+export function BoundaryGlyph({ points, label, scale = 1 }: { points: Point[]; label?: string; scale?: number }) {
   const closed = points.length >= 3;
   const top = points.reduce((best, p) => (p.y < best.y ? p : best), points[0]);
   return (
@@ -196,7 +200,7 @@ export function BoundaryGlyph({ points, label }: { points: Point[]; label?: stri
         strokeLinejoin="round"
       />
       {label && (
-        <TagText x={top.x} y={top.y - 9} size={8}>
+        <TagText x={top.x} y={top.y - 9 * scale} size={8 * scale}>
           {label}
         </TagText>
       )}
@@ -205,7 +209,7 @@ export function BoundaryGlyph({ points, label }: { points: Point[]; label?: stri
 }
 
 /** Purge route: highlighter band under a dashed line, with an arrow showing the flow direction. */
-export function PurgeRouteGlyph({ points, label }: { points: Point[]; label?: string }) {
+export function PurgeRouteGlyph({ points, label, scale = 1 }: { points: Point[]; label?: string; scale?: number }) {
   if (points.length < 2) return null;
   const d = polylinePath(points);
   const end = pointAlong(points, 1);
@@ -224,10 +228,64 @@ export function PurgeRouteGlyph({ points, label }: { points: Point[]; label?: st
         className="fill-markup"
       />
       {label && (
-        <TagText x={mid.point.x} y={mid.point.y - 9} anchor="middle" size={7.5}>
+        <TagText x={mid.point.x} y={mid.point.y - 9 * scale} anchor="middle" size={7.5 * scale}>
           {label}
         </TagText>
       )}
+    </g>
+  );
+}
+
+/** Ink for a highlighted note: dark on the yellow box in both display modes, as it prints. */
+const HIGHLIGHT_TEXT = '#111827';
+
+/**
+ * Note callout: open arrow to the item, boxed note. Laid out by calloutLayout so it
+ * wraps exactly as it prints. An empty note shows a muted placeholder (and prints nothing).
+ */
+export function CalloutGlyph({ points, text, highlight, scale = 1 }: { points: Point[]; text?: string; highlight?: boolean; scale?: number }) {
+  const L = calloutLayout(points, text, scale);
+  return (
+    <g>
+      {L.leader && (
+        <line
+          x1={L.leader[0].x}
+          y1={L.leader[0].y}
+          x2={L.leader[1].x}
+          y2={L.leader[1].y}
+          className="stroke-markup"
+          strokeWidth={L.strokeWidth}
+        />
+      )}
+      {L.arrow && (
+        <polyline
+          points={L.arrow.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="none"
+          className="stroke-markup"
+          strokeWidth={L.strokeWidth}
+          strokeLinejoin="round"
+        />
+      )}
+      <rect
+        {...L.box}
+        className={highlight ? 'fill-highlight stroke-markup' : 'fill-sheet stroke-markup'}
+        strokeWidth={L.strokeWidth}
+        strokeDasharray={L.empty ? `${3 * scale} ${2 * scale}` : undefined}
+      />
+      <text
+        fontFamily={CALLOUT_FONT}
+        fontSize={L.fontSize}
+        fontStyle={L.empty ? 'italic' : undefined}
+        className={L.empty ? 'fill-muted' : highlight ? undefined : 'fill-markup'}
+        fill={!L.empty && highlight ? HIGHLIGHT_TEXT : undefined}
+        style={{ userSelect: 'none', whiteSpace: 'pre' }}
+      >
+        {L.lines.map((l, i) => (
+          <tspan key={i} x={l.x} y={l.y}>
+            {l.text}
+          </tspan>
+        ))}
+      </text>
     </g>
   );
 }
@@ -257,6 +315,16 @@ export function MarkupIcon({ type, className = 'size-6' }: { type: MarkupType; c
       </svg>
     );
   }
+  if (type === 'callout') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden>
+        <path d="M 5 27 L 13 19" fill="none" className="stroke-markup" strokeWidth={1.6} />
+        <path d="M 5.5 22 L 5 27 L 10 26.5" fill="none" className="stroke-markup" strokeWidth={1.6} strokeLinejoin="round" />
+        <rect x={12} y={5} width={16} height={14} className="fill-sheet stroke-markup" strokeWidth={1.6} />
+        <path d="M 15 9.5 L 25 9.5 M 15 14 L 22 14" className="stroke-markup" strokeWidth={1.5} />
+      </svg>
+    );
+  }
   const [x, y, w, h] = SYMBOL_BOX[type];
   const size = Math.max(w, h) + 5;
   const cx = x + w / 2;
@@ -269,12 +337,14 @@ export function MarkupIcon({ type, className = 'size-6' }: { type: MarkupType; c
   );
 }
 
-/** Markup ready to draw: symbol, boundary or purge route. */
-export function MarkupGlyph({ markup, sectionName }: { markup: Markup; sectionName?: string }) {
+/** Markup ready to draw: symbol, boundary, purge route or callout, at the drawing's symbol size. */
+export function MarkupGlyph({ markup, sectionName, scale = 1 }: { markup: Markup; sectionName?: string; scale?: number }) {
   if (markup.type === 'boundary') {
-    return <BoundaryGlyph points={markup.points} label={sectionName ? `${markup.tag} · ${sectionName}` : markup.tag} />;
+    return <BoundaryGlyph points={markup.points} label={sectionName ? `${markup.tag} · ${sectionName}` : markup.tag} scale={scale} />;
   }
-  if (markup.type === 'purgeRoute') return <PurgeRouteGlyph points={markup.points} label={markup.tag} />;
+  if (markup.type === 'purgeRoute') return <PurgeRouteGlyph points={markup.points} label={markup.tag} scale={scale} />;
+  if (markup.type === 'callout') return <CalloutGlyph points={markup.points} text={markup.text} highlight={markup.highlight} scale={scale} />;
+  if (!isSymbolType(markup.type)) return null;
   return (
     <SymbolGlyph
       type={markup.type}
@@ -282,6 +352,7 @@ export function MarkupGlyph({ markup, sectionName }: { markup: Markup; sectionNa
       valvePosition={markup.valvePosition}
       rotation={markup.rotation}
       point={markup.points[0]}
+      scale={scale}
     />
   );
 }

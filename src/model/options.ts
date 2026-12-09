@@ -39,6 +39,7 @@ export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
   valve: 'Valve',
   purgeRoute: 'Purge route',
   joint: 'Flanged joint',
+  callout: 'Note callout',
 };
 
 const keys = <K extends string>(record: Record<K, unknown>) => Object.keys(record) as K[];
