@@ -1,7 +1,7 @@
 import * as excelModule from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { calculateJob } from '@/calc';
-import { createMarkup, deleteMarkup } from '@/markup/ops';
+import { createMarkup, deleteMarkup, updateMarkup } from '@/markup/ops';
 import { makeDemoJobs } from '@/model/seed';
 import type { Job, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
 import { makeDefaultRules } from '@/rules';
@@ -119,6 +119,66 @@ describe('where edits go', () => {
   });
 });
 
+describe('design change lists', () => {
+  // A redline: a new 12" pipe teeing off the export line through a reducing tee, a
+  // double block and bleed on it, a tie-in where it starts, an existing line marked
+  // new with the red dot, and two marks that are not material.
+  let markups: Markup[] = [];
+  const add = (init: Parameters<typeof createMarkup>[1], patch: Parameters<typeof updateMarkup>[2] = {}) => {
+    const r = createMarkup(markups, init);
+    markups = updateMarkup(r.markups, r.markup.id, patch);
+    return r.markup.id;
+  };
+  const pipe = add({ type: 'newLine', page: 1, points: [{ x: 600, y: 360 }, { x: 600, y: 250 }, { x: 760, y: 250 }] }, { tag: '12"-EXP-002', size: '12' });
+  add({ type: 'fitting', page: 1, points: [{ x: 600, y: 360 }], fitting: 'reducingTee' }, { size: '12', size2: '8' });
+  add({ type: 'fitting', page: 1, points: [{ x: 560, y: 360 }], fitting: 'cut' });
+  add({ type: 'fitting', page: 1, points: [{ x: 650, y: 360 }], fitting: 'crossing' });
+  const dbb = add({ type: 'dbb', page: 1, points: [{ x: 690, y: 250 }] }, { size: '8', size2: '1' });
+  const tieIn = add({ type: 'tieIn', page: 1, points: [{ x: 602, y: 362 }] }, { size: '12', tieInType: 'hot tap' });
+  add({ type: 'tieIn', page: 1, points: [{ x: 200, y: 600 }] });
+  add({ type: 'newMark', page: 1, points: [{ x: 320, y: 388 }] }, { size: '16' });
+  const redline: Job = { ...makeDemoJobs()[0], markups };
+  const calc = calculateJob(redline, makeDefaultRules());
+  const fields: FieldsByMarkup = { [pipe]: { lengthM: '42' } };
+  const l = buildLists(redline, fields, calc, TODAY);
+  const value = (rows: typeof l.mto, key: string) => rows.map((r) => r.values[key]);
+
+  it('registers each tie-in with its size, type, sheet and the new pipe it connects', () => {
+    expect(value(l.tieIns, 'tag')).toEqual(['TI-01', 'TI-02']);
+    expect(l.tieIns[0].values).toMatchObject({ size: '12', tieInType: 'hot tap', newLine: '12"-EXP-002', sheet: 'Page 1', status: 'Planned' });
+    expect(l.tieIns[0].defaulted.newLine).toBe(true);
+    // Nothing new within reach of the second one, so its new line is left to fill in.
+    expect(l.tieIns[1].values.newLine).toBe('');
+    expect(displayValue(col('tieIns', 'tieInType'), l.tieIns[0], redline)).toBe('Hot tap');
+  });
+
+  it('lists drawn new pipe and lines marked new with the red dot', () => {
+    expect(value(l.newLines, 'tag')).toEqual(['12"-EXP-002', 'NC-1']);
+    expect(value(l.newLines, 'shownAs')).toEqual(['New pipe', 'Red dot marker']);
+    expect(value(l.newLines, 'size')).toEqual(['12', '16']);
+  });
+
+  it('takes off material from the redline, leaving out marks that are not material', () => {
+    expect(value(l.mto, 'tag')).toEqual(['12"-EXP-002', 'FT-1', 'DBB-1']);
+    expect(value(l.mto, 'item')).toEqual(['Pipe', 'Reducing tee', 'Double block and bleed: 2 block valves, 1 bleed valve']);
+    expect(value(l.mto, 'sizeText')).toEqual(['12"', '12" x 8"', '8", 1" bleed']);
+    expect(value(l.mto, 'unit')).toEqual(['m', 'ea', 'set']);
+    // Pipe length follows the new line list until a quantity is typed in the take-off.
+    expect(value(l.mto, 'qty')).toEqual(['42', '1', '1']);
+    expect(l.mto[0].defaulted.qty).toBe(true);
+  });
+
+  it('edits size and tie-in type on the markup, and a DBB test position on the drawing', () => {
+    const tie = redline.markups.find((m) => m.id === tieIn)!;
+    expect(editTarget('tieIns', col('tieIns', 'size'), tie)).toEqual({ kind: 'markup', field: 'size' });
+    expect(editTarget('tieIns', col('tieIns', 'tieInType'), tie)).toEqual({ kind: 'markup', field: 'tieInType' });
+    expect(editTarget('tieIns', col('tieIns', 'isolation'), tie)).toEqual({ kind: 'list' });
+    const dbbMarkup = redline.markups.find((m) => m.id === dbb)!;
+    expect(editTarget('lineup', col('lineup', 'test'), dbbMarkup)).toEqual({ kind: 'markup', field: 'valvePosition' });
+    expect(l.lineup.find((r) => r.markup.id === dbbMarkup.id)?.values).toMatchObject({ item: 'DBB isolation', test: 'closed' });
+  });
+});
+
 describe('gauge and recorder list', () => {
   it('shows the section test pressure range from the calculations', () => {
     expect(lists.instruments[0].values.testPressure).toBe('123.75 to 127.87');
@@ -147,6 +207,9 @@ describe('Excel export', () => {
       'Valve line-up',
       'Joint register',
       'Gauges and recorders',
+      'Tie-in register',
+      'New lines',
+      'Material take-off',
     ]);
 
     const ws = back.getWorksheet('Blind list')!;

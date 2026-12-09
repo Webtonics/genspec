@@ -24,11 +24,11 @@ export const isSymbolType = (type: string): type is SymbolType => !isDraftType(t
 export const draftPointsToFinish = (type: DraftType): number | null => (type === 'callout' || type === 'removal' ? 2 : null);
 
 /** Design change (redline) markups. They describe the drawing, not a test section. */
-export const DESIGN_CHANGE_TYPES: readonly MarkupType[] = ['newLine', 'fitting', 'dbb', 'tieIn', 'offSheet', 'removal'];
+export const DESIGN_CHANGE_TYPES: readonly MarkupType[] = ['newLine', 'newMark', 'fitting', 'dbb', 'tieIn', 'offSheet', 'removal'];
 export const isDesignChangeType = (type: MarkupType) => DESIGN_CHANGE_TYPES.includes(type);
 
 /** Symbols that sit on a pipe and turn with it on vertical lines. */
-const ROTATABLE: readonly MarkupType[] = ['valve', 'blind', 'joint', 'fitting', 'dbb', 'offSheet'];
+const ROTATABLE: readonly MarkupType[] = ['valve', 'blind', 'joint', 'fitting', 'dbb', 'offSheet', 'newMark'];
 export const isRotatable = (type: MarkupType) => ROTATABLE.includes(type);
 
 /** Fittings with a direction: big end and small end, branch side, closed end. */
@@ -39,7 +39,8 @@ const DIRECTED_FITTINGS: readonly FittingKind[] = ['reducer', 'reducingTee', 'ca
  * reads the same both ways), 360 for ones with a direction, which take all four quarters.
  */
 export function rotationPeriod(m: Pick<Markup, 'type' | 'fitting'>): 180 | 360 {
-  if (m.type === 'offSheet') return 360;
+  // The off-sheet arrow points one way; the new construction dot hangs on one side.
+  if (m.type === 'offSheet' || m.type === 'newMark') return 360;
   if (m.type === 'fitting') return DIRECTED_FITTINGS.includes(m.fitting ?? 'reducer') ? 360 : 180;
   return 180;
 }
@@ -102,6 +103,7 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('highlight' in patch && !patch.highlight) delete updated.highlight;
     if ('size' in patch && !patch.size?.trim()) delete updated.size;
     if ('size2' in patch && !patch.size2?.trim()) delete updated.size2;
+    if ('tieInType' in patch && !patch.tieInType) delete updated.tieInType;
     if ('rotation' in patch && !patch.rotation) delete updated.rotation;
     return updated;
   });

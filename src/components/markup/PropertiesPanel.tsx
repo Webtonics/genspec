@@ -113,6 +113,7 @@ const POSITION_ORDER: ValvePosition[] = ['open', 'closed', 'locked open', 'locke
 function sizeLabels(m: Markup): [string, string | null] | null {
   switch (m.type) {
     case 'newLine':
+    case 'newMark':
     case 'tieIn':
       return ['Size (in)', null];
     case 'dbb':

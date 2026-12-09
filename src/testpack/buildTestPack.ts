@@ -615,8 +615,10 @@ class PackBuilder {
     const { job } = this;
     const lists = buildLists(job, this.input.listFields, this.calc, this.input.generatedAt);
     for (const def of LIST_DEFS) {
-      this.startPart(def.title);
       const rows = lists[def.key];
+      // Design change lists join the pack only when the drawing has a redline on it.
+      if (def.set === 'change' && rows.length === 0) continue;
+      this.startPart(def.title);
       const cv = this.a4(def.title, def.title, `${def.description} ${rows.length} ${rows.length === 1 ? 'item' : 'items'}.`);
       if (rows.length === 0) {
         cv.text(`${def.empty} Place them in the Markup studio and generate the pack again.`, M, CONTENT_TOP + 40, { size: 9, color: COLORS.muted });

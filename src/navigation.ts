@@ -38,7 +38,7 @@ export const JOB_PAGE_BY_KEY: Record<JobPageKey, JobPage> = {
     key: 'lists',
     label: 'Lists',
     icon: ListChecks,
-    description: 'Blind, vent and drain, valve line-up, joint and gauge lists, generated live from the markups.',
+    description: 'Test pack lists and design change lists (tie-ins, new lines, material), generated live from the markups.',
   },
   calculations: {
     key: 'calculations',

@@ -34,6 +34,14 @@ export type Box = [x: number, y: number, width: number, height: number];
 
 const P = (x: number, y: number): Point => ({ x, y });
 
+/** Points around an ellipse, for a dot drawn as a polygon. */
+function ellipse(cx: number, cy: number, rx: number, ry: number, steps = 16): Point[] {
+  return Array.from({ length: steps }, (_, i) => {
+    const a = (i / steps) * 2 * Math.PI;
+    return P(Math.round((cx + rx * Math.cos(a)) * 100) / 100, Math.round((cy + ry * Math.sin(a)) * 100) / 100);
+  });
+}
+
 /** Points along a circular arc, for shapes drawn as polygons. Angles in degrees, clockwise from +x (y down). */
 function arc(cx: number, cy: number, r: number, from: number, to: number, steps = 10): Point[] {
   return Array.from({ length: steps + 1 }, (_, i) => {
@@ -73,6 +81,7 @@ const BOXES: Record<Exclude<SymbolType, 'fitting'>, Box> = {
   dbb: [-24.5, -8, 49, 28],
   tieIn: [-2.5, -26, 27, 28.5],
   offSheet: [-14, -7, 28, 14],
+  newMark: [-4, -7, 8, 24],
 };
 
 const FITTING_BOXES: Record<FittingKind, Box> = {
@@ -233,6 +242,13 @@ export function symbolPrims(spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'f
     case 'offSheet':
       // Arrow-shaped flag pointing the way the line continues.
       return [{ k: 'poly', pts: [P(-13, -6), P(7, -6), P(13, 0), P(7, 6), P(-13, 6)], closed: true, fill: 'sheet', stroke: 'markup', w: 1.4 }];
+    case 'newMark':
+      // The engineer's mark for a newly constructed line: two bars across it, a red dot below.
+      return [
+        { k: 'line', a: P(-1.7, -6), b: P(-1.7, 9.5), w: 1.4, ink: 'markup' },
+        { k: 'line', a: P(1.7, -6), b: P(1.7, 9.5), w: 1.4, ink: 'markup' },
+        { k: 'poly', pts: ellipse(0, 13, 3.2, 3.9), closed: true, fill: 'markup' },
+      ];
   }
 }
 
@@ -320,6 +336,9 @@ export function symbolTexts(m: SymbolSpec): SymbolText[] {
       const text = m.text?.trim() || tag;
       return text ? [besideBox('offSheet', rotation, undefined, text)] : [];
     }
+    case 'newMark':
+      // Printed bare, as the engineers draw it. The line it marks carries its own number.
+      return [];
   }
 }
 

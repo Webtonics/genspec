@@ -1,5 +1,5 @@
 import { FileSpreadsheet, Link2, LoaderCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { calculateJob } from '@/calc';
 import { JobPageHeader } from '@/components/JobPageHeader';
@@ -10,7 +10,7 @@ import { Page } from '@/components/ui/Page';
 import { useCurrentJob } from '@/hooks/useCurrentJob';
 import { cx } from '@/lib/cx';
 import { buildLists } from '@/lists/buildLists';
-import { LIST_BY_KEY, LIST_DEFS, LIST_KEYS, type ListKey, isListKey } from '@/lists/definitions';
+import { LIST_BY_KEY, LIST_DEFS, LIST_KEYS, LIST_SET_LABELS, type ListKey, isListKey } from '@/lists/definitions';
 import { downloadLists } from '@/lists/exportXlsx';
 import { useJobListFields } from '@/store/listStore';
 import { useRules } from '@/store/settingsStore';
@@ -28,6 +28,18 @@ export function ListsPage() {
   const calc = useMemo(() => calculateJob(job, rules), [job, rules]);
   const lists = useMemo(() => buildLists(job, fields, calc, new Date()), [job, fields, calc]);
   const def = LIST_BY_KEY[active];
+
+  // Bring the open tab into view along the tab bar, sideways only so the page itself never jumps.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !tab) return;
+    const box = bar.getBoundingClientRect();
+    const at = tab.getBoundingClientRect();
+    if (at.left < box.left) bar.scrollLeft += at.left - box.left - 16;
+    else if (at.right > box.right) bar.scrollLeft += at.right - box.right + 16;
+  }, [active]);
 
   const exportLists = async (which: 'tab' | 'all') => {
     setError(null);
@@ -61,32 +73,45 @@ export function ListsPage() {
       />
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-      <div role="tablist" aria-label="Lists" data-tour="list-tabs" className="mb-4 flex gap-1 overflow-x-auto border-b border-line scrollbar-thin">
-        {LIST_DEFS.map((d) => {
+      <div ref={tabsRef} role="tablist" aria-label="Lists" data-tour="list-tabs" className="mb-4 flex gap-1 overflow-x-auto border-b border-line scrollbar-thin">
+        {LIST_DEFS.map((d, i) => {
           const selected = d.key === active;
           const count = lists[d.key].length;
+          // Each group of lists (test pack, design change) starts with its name.
+          const groupStart = i === 0 || LIST_DEFS[i - 1].set !== d.set;
           return (
-            <button
-              key={d.key}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setParams({ tab: d.key }, { replace: true })}
-              className={cx(
-                '-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
-                selected ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink',
+            <Fragment key={d.key}>
+              {groupStart && (
+                <span
+                  className={cx(
+                    'flex shrink-0 items-center self-center text-[10px] font-semibold tracking-wider whitespace-nowrap text-muted uppercase',
+                    i === 0 ? 'pr-1' : 'ml-3 border-l border-line pr-1 pl-4',
+                  )}
+                >
+                  {LIST_SET_LABELS[d.set]}
+                </span>
               )}
-            >
-              {d.title}
-              <span
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setParams({ tab: d.key }, { replace: true })}
                 className={cx(
-                  'min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums',
-                  selected ? 'bg-primary text-primary-fg' : 'bg-surface-2 text-muted ring-1 ring-line',
+                  '-mb-px flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
+                  selected ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink',
                 )}
               >
-                {count}
-              </span>
-            </button>
+                {d.title}
+                <span
+                  className={cx(
+                    'min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums',
+                    selected ? 'bg-primary text-primary-fg' : 'bg-surface-2 text-muted ring-1 ring-line',
+                  )}
+                >
+                  {count}
+                </span>
+              </button>
+            </Fragment>
           );
         })}
       </div>

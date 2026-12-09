@@ -96,6 +96,7 @@ export type MarkupType =
   | 'callout'
   // Design change (redline) markups
   | 'newLine'
+  | 'newMark'
   | 'fitting'
   | 'dbb'
   | 'tieIn'

@@ -94,6 +94,12 @@ const CHANGE_GROUPS: ToolDef[][] = [
       'Tap along the new pipe, then tap Finish. Set its size and line number in the panel.',
     ),
     def(
+      'newMark',
+      'New mark',
+      'M',
+      'Click on an existing line to mark it as newly constructed: a red dot on two bars, as the engineers draw it. R turns it.',
+    ),
+    def(
       'removal',
       'Remove',
       'S',

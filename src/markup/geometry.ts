@@ -94,3 +94,19 @@ export function bounds(points: Point[]) {
   const ys = points.map((p) => p.y);
   return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
+
+/** Shortest distance from a point to a polyline (to a single point if it has one). */
+export function distanceToPolyline(p: Point, points: Point[]): number {
+  if (points.length === 1) return distance(p, points[0]);
+  let best = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.min(Math.max(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0), 1);
+    best = Math.min(best, distance(p, { x: a.x + t * dx, y: a.y + t * dy }));
+  }
+  return best;
+}

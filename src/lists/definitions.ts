@@ -1,5 +1,6 @@
 /**
- * The five lists generated from the markups. Columns are shared by the Lists
+ * The lists generated from the markups: five for the test pack, three for a design
+ * change (redline). Columns are shared by the Lists
  * page and the Excel export, so both always show the same fields.
  *
  * Column source:
@@ -7,10 +8,13 @@
  *   list     extra fields stored per job in the list store, with defaults where sensible
  *   derived  read only, worked out from the job (row number, type, test pressure, status)
  */
-import { VALVE_POSITION_LABELS, VALVE_POSITIONS } from '@/model/options';
-import type { MarkupType } from '@/model/types';
+import { TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS, VALVE_POSITIONS } from '@/model/options';
+import type { Markup, MarkupType } from '@/model/types';
 
-export type ListKey = 'blinds' | 'ventsDrains' | 'lineup' | 'joints' | 'instruments';
+export type ListKey = 'blinds' | 'ventsDrains' | 'lineup' | 'joints' | 'instruments' | 'tieIns' | 'newLines' | 'mto';
+
+/** Test pack lists, or design change lists that come from a redline. */
+export type ListSet = 'test' | 'change';
 
 export type Option = { value: string; label: string };
 
@@ -30,12 +34,15 @@ export type ListColumn = {
 
 export type ListDef = {
   key: ListKey;
+  set: ListSet;
   title: string;
   sheetName: string;
   fileSlug: string;
   description: string;
   /** Markup types listed, in row order. */
   types: MarkupType[];
+  /** Leaves out markups of those types that do not belong, e.g. a line crossing in the take-off. */
+  include?: (m: Markup) => boolean;
   empty: string;
   columns: ListColumn[];
 };
@@ -67,10 +74,16 @@ const select = (key: string, header: string, width: number, opts: Option[]): Lis
   options: opts,
 });
 const date = (key: string, header: string, width: number): ListColumn => ({ key, header, width, kind: 'date', source: 'list' });
+/** A size held on the markup itself, so editing it here edits the drawing. */
+const markupSize = (header = 'Size (in)'): ListColumn => ({ key: 'size', header, width: 9, kind: 'text', source: 'markup', align: 'center' });
+
+/** Fittings that are marks on the drawing rather than material. */
+const NOT_MATERIAL = ['crossing', 'cut'];
 
 export const LIST_DEFS: ListDef[] = [
   {
     key: 'blinds',
+    set: 'test',
     title: 'Blind list',
     sheetName: 'Blind list',
     fileSlug: 'Blind-list',
@@ -93,6 +106,7 @@ export const LIST_DEFS: ListDef[] = [
   },
   {
     key: 'ventsDrains',
+    set: 'test',
     title: 'Vent and drain list',
     sheetName: 'Vents and drains',
     fileSlug: 'Vent-and-drain-list',
@@ -113,6 +127,7 @@ export const LIST_DEFS: ListDef[] = [
   },
   {
     key: 'lineup',
+    set: 'test',
     title: 'Valve line-up',
     sheetName: 'Valve line-up',
     fileSlug: 'Valve-line-up',
@@ -133,6 +148,7 @@ export const LIST_DEFS: ListDef[] = [
   },
   {
     key: 'joints',
+    set: 'test',
     title: 'Joint register',
     sheetName: 'Joint register',
     fileSlug: 'Joint-register',
@@ -156,6 +172,7 @@ export const LIST_DEFS: ListDef[] = [
   },
   {
     key: 'instruments',
+    set: 'test',
     title: 'Gauge and recorder list',
     sheetName: 'Gauges and recorders',
     fileSlug: 'Gauge-and-recorder-list',
@@ -176,10 +193,84 @@ export const LIST_DEFS: ListDef[] = [
       notes,
     ],
   },
+  {
+    key: 'tieIns',
+    set: 'change',
+    title: 'Tie-in register',
+    sheetName: 'Tie-in register',
+    fileSlug: 'Tie-in-register',
+    description: 'Every point where new work connects to an existing line, with how it connects and what isolates it.',
+    types: ['tieIn'],
+    empty: 'No tie-in points marked up yet.',
+    columns: [
+      no,
+      tag('Tie-in no.'),
+      markupSize(),
+      {
+        key: 'tieInType',
+        header: 'Type',
+        width: 12,
+        kind: 'select',
+        source: 'markup',
+        options: TIE_IN_TYPES.map((t) => ({ value: t, label: TIE_IN_TYPE_LABELS[t] })),
+      },
+      text('existingLine', 'Existing line', 16, 'e.g. 12"-EXP-001'),
+      text('newLine', 'New line', 16, '12"-EXP-002'),
+      text('isolation', 'Isolation', 22, 'e.g. DBB-1 closed, bleed open'),
+      readonly('sheet', 'Sheet', 8),
+      select('status', 'Status', 12, options('Planned', 'Isolated', 'Connected')),
+      notes,
+    ],
+  },
+  {
+    key: 'newLines',
+    set: 'change',
+    title: 'New line list',
+    sheetName: 'New lines',
+    fileSlug: 'New-line-list',
+    description: 'Newly constructed lines: new pipe drawn on the redline, and existing lines marked new with the red dot.',
+    types: ['newLine', 'newMark'],
+    empty: 'No new pipe drawn or marked yet.',
+    columns: [
+      no,
+      tag('Line no.'),
+      readonly('shownAs', 'Shown as', 13),
+      markupSize(),
+      text('from', 'From', 18, 'e.g. Package no. 1'),
+      text('to', 'To', 18, 'e.g. 30" header'),
+      text('pipeClass', 'Pipe class', 11, 'e.g. A1A'),
+      text('lengthM', 'Length (m)', 10, '', 'center'),
+      notes,
+    ],
+  },
+  {
+    key: 'mto',
+    set: 'change',
+    title: 'Material take-off',
+    sheetName: 'Material take-off',
+    fileSlug: 'Material-take-off',
+    description:
+      'Rough count of new material, one row per item on the redline. Quantities default to one each and pipe takes its length from the new line list. Default, confirm with engineer.',
+    types: ['newLine', 'fitting', 'dbb'],
+    include: (m) => m.type !== 'fitting' || !NOT_MATERIAL.includes(m.fitting ?? 'reducer'),
+    empty: 'No new pipe, fittings or double block and bleeds marked up yet.',
+    columns: [
+      no,
+      tag('Item no.'),
+      readonly('item', 'Item', 26),
+      readonly('sizeText', 'Size', 14),
+      text('qty', 'Qty', 7, '', 'center'),
+      readonly('unit', 'Unit', 6),
+      text('material', 'Material / spec', 24, 'e.g. ASTM A234 WPB, Sch 40'),
+      notes,
+    ],
+  },
 ];
 
 export const LIST_BY_KEY = Object.fromEntries(LIST_DEFS.map((d) => [d.key, d])) as Record<ListKey, ListDef>;
 
 export const LIST_KEYS: ListKey[] = LIST_DEFS.map((d) => d.key);
+
+export const LIST_SET_LABELS: Record<ListSet, string> = { test: 'Test pack', change: 'Design change' };
 
 export const isListKey = (value: string | null): value is ListKey => value !== null && value in LIST_BY_KEY;

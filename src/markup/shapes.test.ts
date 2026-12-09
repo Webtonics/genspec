@@ -5,7 +5,7 @@ import type { SymbolType } from './ops';
 import { type Prim, fittingSizeLabel, fmtSize, rotatedBox, symbolBox, symbolPrims, symbolTexts } from './shapes';
 import { newLineLabel, removalBox, removalHatch } from './symbols';
 
-const SYMBOLS: SymbolType[] = ['blind', 'vent', 'drain', 'fill', 'gauge', 'recorder', 'valve', 'joint', 'dbb', 'tieIn', 'offSheet'];
+const SYMBOLS: SymbolType[] = ['blind', 'vent', 'drain', 'fill', 'gauge', 'recorder', 'valve', 'joint', 'dbb', 'tieIn', 'offSheet', 'newMark'];
 
 /** Every point a primitive paints, stroke width included (butt caps unless round). */
 function paintedPoints(prim: Prim): Point[] {
@@ -111,6 +111,10 @@ describe('symbol texts', () => {
     expect(above).toMatchObject({ x: 0, y: -10, anchor: 'middle' });
     const [beside] = symbolTexts({ type: 'fitting', fitting: 'reducer', tag: 'FT-1', size: '16', rotation: 90 });
     expect(beside).toMatchObject({ x: 10, anchor: 'start' });
+  });
+
+  it('prints the new construction marker bare, as the engineers draw it', () => {
+    expect(symbolTexts({ type: 'newMark', tag: 'NC-1', size: '16' })).toEqual([]);
   });
 
   it('prints where an off-sheet connector continues, or its tag until that is typed', () => {

@@ -14,6 +14,7 @@ const FORMATS: Record<MarkupType, (n: number) => string> = {
   joint: (n) => `J-${String(n).padStart(3, '0')}`,
   callout: (n) => `N${n}`,
   newLine: (n) => `NL-${n}`,
+  newMark: (n) => `NC-${n}`,
   fitting: (n) => `FT-${n}`,
   dbb: (n) => `DBB-${n}`,
   tieIn: (n) => `TI-${String(n).padStart(2, '0')}`,

@@ -108,6 +108,7 @@ describe('valves and rotation', () => {
   it('turns symbols with a direction through all four quarters', () => {
     expect(rotationPeriod({ type: 'valve' })).toBe(180);
     expect(rotationPeriod({ type: 'offSheet' })).toBe(360);
+    expect(rotationPeriod({ type: 'newMark' })).toBe(360);
     expect(rotationPeriod({ type: 'fitting' })).toBe(360); // a reducer, by default
     expect(rotationPeriod({ type: 'fitting', fitting: 'cut' })).toBe(180);
     expect(nextRotation(180, 360)).toBe(270);
@@ -121,7 +122,7 @@ describe('design change markups', () => {
     expect(draftPointsToFinish('newLine')).toBeNull();
     expect(draftPointsToFinish('removal')).toBe(2);
     expect(draftPointsToFinish('callout')).toBe(2);
-    for (const t of ['fitting', 'dbb', 'tieIn', 'offSheet']) expect(isSymbolType(t)).toBe(true);
+    for (const t of ['fitting', 'dbb', 'tieIn', 'offSheet', 'newMark']) expect(isSymbolType(t)).toBe(true);
     expect(isRotatable('dbb')).toBe(true);
     expect(isRotatable('tieIn')).toBe(false);
     expect(isDesignChangeType('removal')).toBe(true);

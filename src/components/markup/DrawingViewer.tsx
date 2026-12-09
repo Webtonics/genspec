@@ -217,6 +217,7 @@ const LEGEND_LABELS: Record<MarkupType, string> = {
   recorder: 'Recorder',
   callout: 'Note',
   newLine: 'New pipe',
+  newMark: 'New mark',
   fitting: 'Fitting',
   dbb: 'DBB',
   tieIn: 'Tie-in',

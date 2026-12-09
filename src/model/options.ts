@@ -41,6 +41,7 @@ export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
   joint: 'Flanged joint',
   callout: 'Note callout',
   newLine: 'New pipe',
+  newMark: 'New construction marker',
   fitting: 'Fitting',
   dbb: 'Double block and bleed',
   tieIn: 'Tie-in point',

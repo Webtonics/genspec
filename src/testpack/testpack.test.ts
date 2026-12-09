@@ -198,6 +198,7 @@ describe('a sheet turned upright, with small symbols and note callouts', () => {
 
 describe('a design change redline', () => {
   let texts: string[];
+  let pack: TestPack;
 
   beforeAll(async () => {
     const base = markedUpJob();
@@ -217,8 +218,22 @@ describe('a design change redline', () => {
     const os = add({ type: 'offSheet', page: 1, points: [{ x: 790, y: 250 }] });
     markups = updateMarkup(markups, os.id, { text: 'DEC-EXP-PID-2002' });
     add({ type: 'removal', page: 1, points: [{ x: 700, y: 330 }, { x: 760, y: 390 }] });
-    const pack = await build({ ...base, markups });
+    pack = await build({ ...base, markups });
     texts = await pageTexts(pack.bytes);
+  });
+
+  it('adds the design change lists after the test pack lists', () => {
+    const titles = pack.parts.map((p) => p.title);
+    expect(titles.slice(titles.indexOf('Gauge and recorder list'))).toEqual([
+      'Gauge and recorder list',
+      'Tie-in register',
+      'New line list',
+      'Material take-off',
+      'Sign-off sheet',
+    ]);
+    const mto = texts[pack.parts.find((p) => p.title === 'Material take-off')!.firstPage - 1];
+    expect(mto).toMatch(/12"-EXP-002.*Pipe.*12"/);
+    expect(mto).toMatch(/DBB-1.*Double block and bleed.*8", 1" bleed.*set/);
   });
 
   it('prints every redline item over the drawing with its sizes and references', () => {

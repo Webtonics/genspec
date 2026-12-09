@@ -5,7 +5,7 @@ import { cx } from '@/lib/cx';
 import { type ListRow, type Tone, displayValue, editTarget, storedValue } from '@/lists/buildLists';
 import { type ListColumn, type ListDef } from '@/lists/definitions';
 import { updateMarkup } from '@/markup/ops';
-import type { Job, ValvePosition } from '@/model/types';
+import type { Job, TieInType, ValvePosition } from '@/model/types';
 import { jobPath } from '@/navigation';
 import { useListStore } from '@/store/listStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
@@ -31,7 +31,9 @@ function writeCell(job: Job, def: ListDef, col: ListColumn, row: ListRow, value:
         ? { sectionId: value || undefined }
         : target.field === 'valvePosition'
           ? { valvePosition: value as ValvePosition }
-          : { [target.field]: value };
+          : target.field === 'tieInType'
+            ? { tieInType: (value || undefined) as TieInType | undefined }
+            : { [target.field]: value };
     useMarkupHistory.getState().commit(job.id, updateMarkup(job.markups, row.markup.id, patch));
   } else {
     useListStore.getState().setField(job.id, row.markup.id, col.key, storedValue(row, col.key, value));
@@ -133,7 +135,9 @@ function Cell({ job, def, col, row }: { job: Job; def: ListDef; col: ListColumn;
 
 function linkedTitle(def: ListDef, col: ListColumn): string | null {
   if (col.source === 'markup') return 'Linked to the markup: editing here edits the drawing';
-  if (def.key === 'lineup' && col.key === 'test') return 'For valves this is the position on the drawing, so editing it edits the markup';
+  if (def.key === 'lineup' && col.key === 'test') {
+    return 'For valves and double block and bleeds this is the position on the drawing, so editing it edits the markup';
+  }
   return null;
 }
 

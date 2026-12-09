@@ -23,6 +23,7 @@ describe('auto tag formats (CLAUDE.md)', () => {
     ['purgeRoute', 'PRG-1'],
     ['callout', 'N1'],
     ['newLine', 'NL-1'],
+    ['newMark', 'NC-1'],
     ['fitting', 'FT-1'],
     ['dbb', 'DBB-1'],
     ['tieIn', 'TI-01'],

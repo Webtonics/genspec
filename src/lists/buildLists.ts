@@ -5,7 +5,9 @@
  */
 import type { JobCalc } from '@/calc';
 import { fmtNumber, fmtValue } from '@/lib/format';
-import { MARKUP_TYPE_LABELS } from '@/model/options';
+import { distanceToPolyline } from '@/markup/geometry';
+import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
+import { FITTING_LABELS, MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
 import { LIST_BY_KEY, type ListColumn, type ListKey } from './definitions';
 
@@ -59,6 +61,35 @@ const STAGE_DEFAULTS: Partial<Record<MarkupType, { fill: ValvePosition; test: Va
 /** Per-row extras: defaults for list fields, read-only derived values and status tones. */
 type RowExtras = { defaults?: Record<string, string>; derived?: Record<string, string>; tones?: Record<string, Tone> };
 
+/** A new pipe this close to a tie-in (in drawing points) is taken as the line it connects. */
+const TIE_IN_REACH = 30;
+
+/** The new pipe a tie-in connects: the nearest one on its sheet, within reach. */
+function newLineAt(job: Job, tieIn: Markup): Markup | undefined {
+  const p = tieIn.points[0];
+  let best: { m: Markup; d: number } | undefined;
+  for (const m of job.markups) {
+    if (m.type !== 'newLine' || m.page !== tieIn.page) continue;
+    const d = distanceToPolyline(p, m.points);
+    if (d <= TIE_IN_REACH && (!best || d < best.d)) best = { m, d };
+  }
+  return best?.m;
+}
+
+/** What one row of the take-off is: item, size text and unit. */
+function takeOffItem(m: Markup): { item: string; sizeText: string; unit: string } {
+  if (m.type === 'newLine') return { item: 'Pipe', sizeText: fmtSize(m.size), unit: 'm' };
+  if (m.type === 'dbb') {
+    const bleed = fmtSize(m.size2);
+    return {
+      item: 'Double block and bleed: 2 block valves, 1 bleed valve',
+      sizeText: [fmtSize(m.size), bleed && `${bleed} bleed`].filter(Boolean).join(', '),
+      unit: 'set',
+    };
+  }
+  return { item: FITTING_LABELS[m.fitting ?? 'reducer'], sizeText: fittingSizeLabel(m), unit: 'ea' };
+}
+
 const ITEM_LABELS: Partial<Record<MarkupType, string>> = {
   valve: 'Valve',
   fill: 'Fill point',
@@ -81,7 +112,7 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
 
   const rowsFor = (key: ListKey, extras: (m: Markup) => RowExtras): ListRow[] => {
     const def = LIST_BY_KEY[key];
-    const markups = def.types.flatMap((t) => job.markups.filter((m) => m.type === t));
+    const markups = def.types.flatMap((t) => job.markups.filter((m) => m.type === t && (def.include?.(m) ?? true)));
     return markups.map((m, i) => {
       const stored = fields[m.id] ?? {};
       const { defaults = {}, derived = {}, tones = {} } = extras(m);
@@ -90,6 +121,8 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
         tag: m.tag,
         section: m.sectionId ?? '',
         notes: m.notes ?? '',
+        size: m.size ?? '',
+        tieInType: m.tieInType ?? '',
         ...derived,
       };
       const defaulted: Record<string, boolean> = {};
@@ -137,6 +170,21 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
         tones: { calStatus: status.tone },
       };
     }),
+
+    tieIns: rowsFor('tieIns', (m) => ({
+      defaults: { newLine: newLineAt(job, m)?.tag ?? '', status: 'Planned' },
+      derived: { sheet: `Page ${m.page}` },
+    })),
+
+    newLines: rowsFor('newLines', (m) => ({
+      derived: { shownAs: m.type === 'newMark' ? 'Red dot marker' : 'New pipe' },
+    })),
+
+    mto: rowsFor('mto', (m) => ({
+      // Pipe is measured: its length comes from the new line list until a quantity is typed here.
+      defaults: { qty: m.type === 'newLine' ? (fields[m.id]?.lengthM ?? '') : '1' },
+      derived: takeOffItem(m),
+    })),
   };
 }
 
@@ -158,21 +206,25 @@ export function displayValue(col: ListColumn, row: ListRow, job: Job): string {
 }
 
 export type EditTarget =
-  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' }
+  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' | 'size' | 'tieInType' }
   | { kind: 'list' }
   | null;
 
 /**
- * Where an edit to a cell is written. Tag, section and notes are the markup's own
- * fields, and a valve's test position is its state on the drawing, so those edit
- * the markup. Everything else goes to the per-job list store.
+ * Where an edit to a cell is written. Tag, section, notes, size and tie-in type are the
+ * markup's own fields, and a valve's (or a double block and bleed's) test position is
+ * its state on the drawing, so those edit the markup. Everything else goes to the
+ * per-job list store.
  */
 export function editTarget(listKey: ListKey, col: ListColumn, markup: Markup): EditTarget {
   if (col.source === 'derived') return null;
   if (col.source === 'markup') {
-    return { kind: 'markup', field: col.key === 'tag' ? 'tag' : col.key === 'section' ? 'sectionId' : 'notes' };
+    const field = col.key === 'section' ? 'sectionId' : col.key;
+    return field === 'tag' || field === 'sectionId' || field === 'size' || field === 'tieInType' ? { kind: 'markup', field } : { kind: 'markup', field: 'notes' };
   }
-  if (listKey === 'lineup' && col.key === 'test' && markup.type === 'valve') return { kind: 'markup', field: 'valvePosition' };
+  if (listKey === 'lineup' && col.key === 'test' && (markup.type === 'valve' || markup.type === 'dbb')) {
+    return { kind: 'markup', field: 'valvePosition' };
+  }
   return { kind: 'list' };
 }
 
