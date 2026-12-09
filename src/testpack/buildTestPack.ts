@@ -2,8 +2,8 @@
  * Builds the combined test pack PDF with pdf-lib:
  *
  *   cover sheet, marked-up test limit diagram (the client's page embedded
- *   unaltered with the markup layer drawn on top), test section calculations,
- *   the five lists as tables, sign-off sheet.
+ *   as the studio shows it, with the markup layer drawn on top), test section
+ *   calculations, the five lists as tables, sign-off sheet.
  *
  * Every page carries a title block with the job status, and a diagonal
  * FOR REVIEW watermark until an engineer approves the job.
@@ -19,6 +19,7 @@ import { currentRevisionComments, revisionRows } from '@/model/revision';
 import type { Job, MarkupType } from '@/model/types';
 import { RULE_DEFAULT_LABEL, type RuleSet } from '@/rules';
 import { type TitleBlockSettings, documentNumber } from '@/rules/titleBlock';
+import { prepareSheets, rotatedPlacement } from './drawingSource';
 import { cloudMarkup, drawMarkups, haloText, revisionTriangle } from './markupPdf';
 import { COLORS, Canvas, type Fonts, hex } from './pdfKit';
 import { cloudPath } from '@/markup/geometry';
@@ -394,19 +395,23 @@ class PackBuilder {
       cv.text('Attach the client P&ID in the Markup studio and generate the pack again.', M, CONTENT_TOP + 40, { size: 10, color: COLORS.muted });
       return;
     }
-    const bytes = base64ToBytes(job.drawing.pdfBase64);
-    const source = await PDFDocument.load(bytes);
-    const indices = source.getPageIndices();
-    const embedded = await this.doc.embedPdf(bytes, indices);
+    const source = await PDFDocument.load(base64ToBytes(job.drawing.pdfBase64));
+    // Each sheet as the studio shows it: crop box, page rotation and the comments already on it.
+    const sheets = prepareSheets(source);
+    const embedded = await this.doc.embedPages(
+      sheets.map((s) => s.page),
+      sheets.map((s) => s.box),
+    );
     const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
     const comments = currentRevisionComments(job);
 
     embedded.forEach((emb, i) => {
-      const w = emb.width;
-      const h = emb.height;
+      const at = rotatedPlacement(sheets[i].rotation, emb.width, emb.height);
+      const w = at.width;
+      const h = at.height;
       const page = this.doc.addPage([w, h + BAND]);
       this.metas.push({ title: 'Marked-up test limit diagram', drawingHeight: h });
-      page.drawPage(emb, { x: 0, y: BAND, width: w, height: h });
+      page.drawPage(emb, { x: at.x, y: BAND + at.y, rotate: degrees(at.rotate) });
       const cv = new Canvas(page, this.fonts);
       const pageMarkups = job.markups.filter((m) => m.page === i + 1);
       drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames);
@@ -414,7 +419,7 @@ class PackBuilder {
         const m = pageMarkups.find((x) => x.id === c.markupId);
         if (m) cloudMarkup(cv, m, { x: 0, y: 0 }, c.rev);
       }
-      this.drawingBand(cv, h, i + 1, indices.length, pageMarkups);
+      this.drawingBand(cv, h, i + 1, sheets.length, pageMarkups);
     });
   }
 
