@@ -44,6 +44,9 @@ export type ValveKind = 'gate' | 'ball' | 'globe' | 'check' | 'relief' | 'contro
 
 export type SuggestionAction = 'boundary' | 'blind' | 'vent' | 'drain' | 'fill' | 'gauge' | 'recorder' | 'valve';
 
+/** A spot on the whole sheet as shown, as fractions (0 to 1) of its width and height from the top-left corner. */
+export type SheetPosition = { x: number; y: number };
+
 /** What the model read from a P&ID page. */
 export type DrawingRegister = {
   drawing: { number: string | null; title: string | null; revision: string | null; client: string | null };
@@ -62,7 +65,17 @@ export type DrawingRegister = {
     lowPointElevation: Quantity<ElevationUnit>;
   };
   /** Proposed test limits and connections, each tied to a tag on the drawing. */
-  suggestions: { action: SuggestionAction; nearTag: string | null; reason: string }[];
+  suggestions: {
+    action: SuggestionAction;
+    nearTag: string | null;
+    reason: string;
+    /**
+     * Where the model sees the spot on the sheet image. Used only when nearTag
+     * cannot be found in the PDF text (a scan, or text drawn as outlines).
+     * Registers read before this was added have none.
+     */
+    at?: SheetPosition | null;
+  }[];
   /** Unreadable areas, assumptions, caveats. */
   notes: string[];
 };

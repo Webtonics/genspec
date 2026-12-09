@@ -48,12 +48,13 @@ export async function renderPageImages(page: PDFPageProxy, scanned: boolean): Pr
     const big = await renderToCanvas(page, Math.round(IMAGE_PX / (0.5 + OVERLAP)));
     const size = 0.5 + OVERLAP;
     const far = 1 - size;
-    canvases.push(
-      { label: 'Top left quarter, zoomed', canvas: crop(big, 0, 0, size, size) },
-      { label: 'Top right quarter, zoomed', canvas: crop(big, far, 0, size, size) },
-      { label: 'Bottom left quarter, zoomed', canvas: crop(big, 0, far, size, size) },
-      { label: 'Bottom right quarter, zoomed', canvas: crop(big, far, far, size, size) },
-    );
+    // Each label says which part of the sheet it covers, so the model can give whole-sheet positions.
+    const span = (from: number) => `${from.toFixed(2)} to ${(from + size).toFixed(2)}`;
+    const quarter = (name: string, fx: number, fy: number) => ({
+      label: `${name} quarter, zoomed: sheet x ${span(fx)}, y ${span(fy)}`,
+      canvas: crop(big, fx, fy, size, size),
+    });
+    canvases.push(quarter('Top left', 0, 0), quarter('Top right', far, 0), quarter('Bottom left', 0, far), quarter('Bottom right', far, far));
   }
   for (const quality of [0.85, 0.7, 0.55, 0.4]) {
     const images = canvases.map(({ label, canvas }) => ({ label, url: canvas.toDataURL('image/jpeg', quality) }));

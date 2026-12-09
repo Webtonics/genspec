@@ -75,6 +75,7 @@ export const REGISTER_SCHEMA = object({
       action: { type: 'string', enum: ['boundary', 'blind', 'vent', 'drain', 'fill', 'gauge', 'recorder', 'valve'] },
       nearTag: nullableString,
       reason: { type: 'string' },
+      at: { anyOf: [object({ x: { type: 'number' }, y: { type: 'number' } }), { type: 'null' }] },
     }),
   },
   notes: strings,
@@ -112,5 +113,6 @@ From the drawing image, and the text found in the PDF when it is provided, list:
 
 Rules:
 - nearTag must be text printed on the drawing, copied exactly with nothing added: a tag, a line number, or a label such as 2" VENT. Put any location detail in the reason. Use null when no printed text is near.
+- at: where the markup goes, read from the whole sheet image: x and y as fractions from 0 to 1 of the sheet's width and height, measured from its top left corner. Point at the pipe or valve itself, not at the label. The zoomed images say which part of the sheet they cover, so convert a spot seen in one back to the whole sheet. Give at for every suggestion except a boundary; use null only when you cannot see where it goes. On sheets without a text layer this is the only way the markup can be placed, so be as exact as you can.
 - Use tags exactly as printed. Never invent a tag. Leave out anything you cannot read and say so in notes.
 - Never calculate test pressures or volumes. The engineer and the application do that.`;

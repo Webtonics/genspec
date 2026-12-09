@@ -8,7 +8,7 @@ import type { Markup, MarkupType, Point } from '@/model/types';
 import type { RuleSet } from '@/rules';
 import type { TestCode } from '@/model/types';
 import { type SectionValues, proposeSectionValues } from './jobDraft';
-import type { DrawingRegister } from './types';
+import type { DrawingRegister, SheetPosition } from './types';
 
 /** Upper case, no spaces, plain quotes and hyphens, so typographic variants of one tag compare equal. */
 export function normalizeTag(s: string): string {
@@ -81,11 +81,23 @@ export function locateTag(tag: string, texts: DrawingText[]): Point | null {
   return null;
 }
 
-export type SuggestionView = DrawingRegister['suggestions'][number] & {
+export type SuggestionView = Omit<DrawingRegister['suggestions'][number], 'at'> & {
   type: MarkupType;
+  /** Where it goes on the page, in points: where its tag is printed, or the model's estimate when the tag is not in the PDF text. */
   at: Point | null;
+  /** at is the model's estimate from the image, not a printed tag. */
+  estimated: boolean;
   done: boolean;
 };
+
+export type PageSize = { width: number; height: number };
+
+/** A whole-sheet position from the model in page points, or null when missing or off the sheet. */
+export function sheetPoint(at: SheetPosition | null | undefined, page: PageSize | undefined): Point | null {
+  if (!at || !page || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return null;
+  if (at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return null;
+  return { x: at.x * page.width, y: at.y * page.height };
+}
 
 /** How close a markup must be to the suggested tag to count as done, in points. */
 const DONE_DISTANCE = 90;
@@ -116,7 +128,18 @@ export function findTagRuns(tag: string, texts: DrawingText[]): DrawingText[] {
   return texts.filter((t) => t.str.toUpperCase().split(/[\s,;()]+/).some((w) => normalizeTag(w) === want)).sort(byPosition);
 }
 
-export function suggestionViews(register: DrawingRegister, texts: DrawingText[], markups: Markup[], page: number): SuggestionView[] {
+/**
+ * Each suggestion with where it goes and whether it is already marked up. pageSize
+ * lets a suggestion whose tag is not in the PDF text fall back to the model's
+ * estimated position, so scans and sheets with outlined text still work.
+ */
+export function suggestionViews(
+  register: DrawingRegister,
+  texts: DrawingText[],
+  markups: Markup[],
+  page: number,
+  pageSize?: PageSize,
+): SuggestionView[] {
   const onPage = markups.filter((m) => m.page === page);
   // The n-th suggestion at a repeated label goes to its n-th occurrence on the sheet (for Locate).
   const used = new Map<string, number>();
@@ -124,9 +147,11 @@ export function suggestionViews(register: DrawingRegister, texts: DrawingText[],
   // place the tag is printed. So it agrees with Mark up for me whichever occurrence that used.
   const groupIndex = new Map<string, number>();
   const groupDone = new Map<string, number>();
-  return register.suggestions.map((s) => {
+  return register.suggestions.map(({ at: position, ...s }) => {
     const want = s.nearTag ? normalizeTag(s.nearTag) : '';
-    const all = s.nearTag ? locateTagAll(s.nearTag, texts) : [];
+    const printed = s.nearTag ? locateTagAll(s.nearTag, texts) : [];
+    const guess = printed.length || s.action === 'boundary' ? null : sheetPoint(position, pageSize);
+    const all = guess ? [guess] : printed;
     const n = used.get(want) ?? 0;
     used.set(want, n + 1);
     const at = all[n] ?? all[0] ?? null;
@@ -143,7 +168,7 @@ export function suggestionViews(register: DrawingRegister, texts: DrawingText[],
       }).length;
       groupDone.set(group, count);
     }
-    return { ...s, type: s.action, at, done: index < (groupDone.get(group) ?? 0) };
+    return { ...s, type: s.action, at, estimated: Boolean(guess), done: index < (groupDone.get(group) ?? 0) };
   });
 }
 

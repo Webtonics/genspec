@@ -2,7 +2,7 @@ import { Check, ChevronDown, CircleAlert, Crosshair, LoaderCircle, MousePointerC
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { registerKey, useCachedRegister } from '@/ai/aiStore';
 import { useAiStatus } from '@/ai/client';
-import { designDataValues, locateTag, registerCount, suggestionViews } from '@/ai/drawingRegister';
+import { type PageSize, designDataValues, locateTag, registerCount, suggestionViews } from '@/ai/drawingRegister';
 import { SECTION_FIELDS, sameValue } from '@/ai/jobDraft';
 import { isScannedPage } from '@/ai/renderPage';
 import type { DrawingRegister } from '@/ai/types';
@@ -44,6 +44,11 @@ export function RegisterPanel({ job }: { job: Job }) {
   const read = () => readPage(job.id, pageNumber);
   const readAndMarkUp = () => readPage(job.id, pageNumber, { thenMarkUp: true });
   const scanned = page ? isScannedPage(texts) : false;
+  const pageSize = useMemo<PageSize | undefined>(() => {
+    if (!page) return undefined;
+    const { width, height } = page.getViewport({ scale: 1 });
+    return { width, height };
+  }, [page]);
 
   return (
     <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface" aria-label="Drawing register" data-testid="register-panel">
@@ -78,7 +83,7 @@ export function RegisterPanel({ job }: { job: Job }) {
             </p>
           </div>
         ) : cached ? (
-          <RegisterView job={job} register={cached.register} texts={texts} pageNumber={pageNumber} />
+          <RegisterView job={job} register={cached.register} texts={texts} pageNumber={pageNumber} pageSize={pageSize} />
         ) : (
           <div className="space-y-3 p-4 text-sm">
             {run?.phase === 'error' && <AiErrorNotice error={run.error} onRetry={read} />}
@@ -234,10 +239,25 @@ function TagRows({ items, texts, pageNumber }: { items: { tag: string; kind?: st
   );
 }
 
-function RegisterView({ job, register, texts, pageNumber }: { job: Job; register: DrawingRegister; texts: DrawingText[]; pageNumber: number }) {
+function RegisterView({
+  job,
+  register,
+  texts,
+  pageNumber,
+  pageSize,
+}: {
+  job: Job;
+  register: DrawingRegister;
+  texts: DrawingText[];
+  pageNumber: number;
+  pageSize?: PageSize;
+}) {
   const setTool = useStudio((s) => s.setTool);
   const locatePoint = useStudio((s) => s.locatePoint);
-  const suggestions = useMemo(() => suggestionViews(register, texts, job.markups, pageNumber), [register, texts, job.markups, pageNumber]);
+  const suggestions = useMemo(
+    () => suggestionViews(register, texts, job.markups, pageNumber, pageSize),
+    [register, texts, job.markups, pageNumber, pageSize],
+  );
   const done = suggestions.filter((s) => s.done).length;
   const d = register.drawing;
 
@@ -278,6 +298,11 @@ function RegisterView({ job, register, texts, pageNumber }: { job: Job; register
                       {s.nearTag && <span className="font-mono font-normal text-muted"> at {s.nearTag}</span>}
                     </div>
                     <div className="mt-0.5 text-xs leading-snug text-muted">{s.reason}</div>
+                    {s.estimated && !s.done && (
+                      <div className="mt-0.5 text-[11px] text-muted italic" title="The tag is not in the PDF text, so the spot comes from the AI reading the image">
+                        Spot estimated from the image
+                      </div>
+                    )}
                   </div>
                   {s.done ? (
                     <span className="mt-0.5 flex h-7 shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-700 scada:text-[#00E87B]">

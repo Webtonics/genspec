@@ -32,6 +32,8 @@ const SPREAD = [0, 20, -20, 40, -40, 60, -60];
 const INSTRUMENT_CLEARANCE = 18;
 /** Margin around the test limits for the boundary cloud, points. */
 const BOUNDARY_PAD = 34;
+/** Added to the notes of a draft placed from the model's estimate rather than a printed tag. */
+export const ESTIMATED_NOTE = 'Position estimated from the drawing image: check it.';
 
 type Candidate = { at: Point; snap: Snap | null; good: boolean };
 
@@ -53,7 +55,7 @@ export function planAutoMarkup(input: AutoMarkupInput): AutoMarkupResult {
   let markups = input.markups;
   const added: Markup[] = [];
   const skipped: Skipped[] = [];
-  const views = suggestionViews(register, texts, markups, page);
+  const views = suggestionViews(register, texts, markups, page, pageSize);
   const placed: Point[] = markups.filter((m) => m.page === page && m.points.length === 1).map((m) => m.points[0]);
 
   /** On its line, moved along it if another markup is already there. */
@@ -114,7 +116,9 @@ export function planAutoMarkup(input: AutoMarkupInput): AutoMarkupResult {
     const nth = used.get(want) ?? 0;
     used.set(want, nth + 1);
     if (s.done) continue;
-    const options = s.nearTag ? candidates(s.nearTag) : [];
+    // With no printed tag to go by (a scan, or text drawn as outlines), use the model's estimate, snapped to the pipe.
+    const options: Candidate[] =
+      s.estimated && s.at ? [{ at: s.at, snap: snapToLine(s.at, segments, pageSize), good: true }] : s.nearTag ? candidates(s.nearTag) : [];
     const spot = options[nth] ?? options[0];
     if (!spot) {
       skipped.push({ label: label(s), why: s.nearTag ? 'tag not found in the PDF text' : 'no tag to place it at' });
@@ -126,7 +130,7 @@ export function planAutoMarkup(input: AutoMarkupInput): AutoMarkupResult {
     const clearance = s.type === 'gauge' || s.type === 'recorder' ? INSTRUMENT_CLEARANCE : 0;
     const { point, vertical } = position(spot.at, spot.snap, clearance);
     placed.push(point);
-    const extra: Partial<Markup> = { notes: s.reason };
+    const extra: Partial<Markup> = { notes: s.estimated ? `${s.reason} ${ESTIMATED_NOTE}` : s.reason };
     if (vertical && isRotatable(s.type)) extra.rotation = 90;
     if (s.type === 'valve') {
       limits.push(point);

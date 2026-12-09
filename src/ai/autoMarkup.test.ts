@@ -3,7 +3,7 @@ import type { DrawingText } from '@/markup/drawingText';
 import type { Segment } from '@/markup/lineSnap';
 import { createMarkup } from '@/markup/ops';
 import type { Markup } from '@/model/types';
-import { acceptDrafts, aiDraftCount, planAutoMarkup, removeDrafts } from './autoMarkup';
+import { ESTIMATED_NOTE, acceptDrafts, aiDraftCount, planAutoMarkup, removeDrafts } from './autoMarkup';
 import { suggestionViews } from './drawingRegister';
 import type { DrawingRegister } from './types';
 
@@ -173,6 +173,60 @@ describe('choosing where a tag is printed', () => {
     });
     expect(again.added).toEqual([]);
     expect(suggestionViews(register(suggestions), extraTexts, first.markups, 1)[0].done).toBe(true);
+  });
+});
+
+describe('sheets with no text layer', () => {
+  // A scan, or a sheet whose text is drawn as outlines: the tags are on the image but not in the PDF text.
+  const PAGE = { width: 1190, height: 842 };
+  const at = (x: number, y: number) => ({ x: x / PAGE.width, y: y / PAGE.height });
+  const suggestions: DrawingRegister['suggestions'] = [
+    { action: 'valve', nearTag: '45BA-195', reason: 'Close as the upstream test limit.', at: at(205, 106) },
+    { action: 'vent', nearTag: null, reason: 'High point vent.', at: at(318, 52) },
+    { action: 'drain', nearTag: '45BA-200', reason: 'Low point drain.', at: null },
+    { action: 'gauge', nearTag: null, reason: 'Test gauge.', at: { x: 1.4, y: 0.5 } },
+  ];
+  const plan = (markups: Markup[] = []) =>
+    planAutoMarkup({ register: register(suggestions), texts: [], segments, page: 1, pageSize: PAGE, markups });
+  const result = plan();
+
+  it('places a suggestion at the estimated spot, snapped onto the pipe', () => {
+    const valve = result.added.find((m) => m.type === 'valve');
+    expect(valve).toMatchObject({ tag: '45BA-195', tagLocked: true, valvePosition: 'closed', points: [{ x: 205, y: 100 }] });
+    const vent = result.added.find((m) => m.type === 'vent');
+    expect(vent?.points).toEqual([{ x: 320, y: 52 }]);
+  });
+
+  it('says in the notes that the spot was estimated', () => {
+    expect(result.added.every((m) => m.notes?.endsWith(ESTIMATED_NOTE))).toBe(true);
+  });
+
+  it('skips a suggestion with no spot, or one off the sheet', () => {
+    expect(result.added.map((m) => m.type)).toEqual(['valve', 'vent']);
+    expect(result.skipped.map((s) => s.label)).toEqual(['drain at 45BA-200', 'gauge']);
+  });
+
+  it('shows the estimate for Locate and counts it done once placed', () => {
+    const before = suggestionViews(register(suggestions), [], [], 1, PAGE);
+    expect(before[0]).toMatchObject({ estimated: true, done: false });
+    expect(before[0].at?.x).toBeCloseTo(205);
+    expect(before[2]).toMatchObject({ estimated: false, at: null });
+    const after = suggestionViews(register(suggestions), [], result.markups, 1, PAGE);
+    expect(after.slice(0, 2).map((v) => v.done)).toEqual([true, true]);
+    expect(plan(result.markups).added).toEqual([]);
+  });
+
+  it('prefers the printed tag when the sheet has one', () => {
+    const { added } = planAutoMarkup({
+      register: register([{ action: 'valve', nearTag: 'MV-101', reason: 'Limit.', at: at(600, 100) }]),
+      texts,
+      segments,
+      page: 1,
+      pageSize: PAGE,
+      markups: [],
+    });
+    expect(added[0].points).toEqual([{ x: 200, y: 100 }]);
+    expect(added[0].notes).toBe('Limit.');
   });
 });
 
