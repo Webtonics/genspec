@@ -33,19 +33,23 @@ The engineer's second reference is a tie-in redline, not a test pack: three as-b
 - [x] Turn a sheet that was scanned sideways, a quarter turn at a time. Markups follow the sheet and the export prints it upright.
 - [x] Symbol size per drawing (50%, 75%, standard, 125%), for dense sheets where full size symbols cover the linework.
 - [x] Note callouts with a leader arrow and an optional highlight (yellow box in the studio, red text in the export). An empty note is never printed.
-- [ ] **New pipe run.** Draw a new line as a polyline with its size and line number, labelled on the drawing and listed as a new line.
-- [ ] **Fittings.** Reducer, reducing tee, flange pair, cap, line crossing, cut mark and off-sheet connector.
-- [ ] **Double block and bleed as one item.** Two valves and the bleed or drain placed together, with the drain size, entered in the valve list as one isolation.
-- [ ] **Tie-in points and a tie-in register.** TI-01, TI-02... with line, size, type (cold cut, hot tap, weld), the isolation it needs and the drawing it is on.
-- [ ] **Removals shown, not hidden.** Equipment and pipe being removed drawn struck through or hatched, so the original stays readable underneath (the reference blanks it out with white boxes).
-- [ ] **Lists from the redline.** New line list, new valve list, isolation list for the tie-in work, and a rough material take-off (pipe by size, fittings, valves, flanges, gaskets, bolt sets) counted from the markups by deterministic code.
+- [x] **Design change tool set.** The toolbar switches between test pack tools and design change tools, so neither set crowds the other. Keyboard shortcuts work from either.
+- [x] **New pipe run.** Drawn as a heavy red line, labelled with its size and line number (NL-1, NL-2... until the number is typed).
+- [x] **Fittings.** Reducer, reducing tee, cap, line crossing and cut point, with their sizes printed beside them, turned in quarter steps. Flange pairs use the Joint tool, so they land in the joint register too.
+- [x] **Off-sheet connector.** An arrow flag naming the drawing the line continues on.
+- [x] **Double block and bleed as one item.** Two block valves with the bleed between, the valve and bleed sizes printed, one row in the valve line-up. The bleed shows open while the blocks are closed.
+- [x] **Tie-in points.** TI-01, TI-02... in a hexagon bubble on a short leader, with size and type (cold cut, hot tap, flanged, welded).
+- [x] **Removals shown, not hidden.** A hatched box over what is removed, so the original stays readable underneath (the reference blanks it out with white boxes).
+- [ ] **New construction marker.** Their drawings flag a newly constructed line with a red dot on it, rather than redrawing the line. Offer the same dot, so an existing line can be marked as new where redrawing it would hide the original.
+- [ ] **Lists from the redline.** Tie-in register (line, size, type, the isolation it needs, the drawing it is on), new line list, new valve list, isolation list for the tie-in work, and a rough material take-off (pipe by size, fittings, valves, flanges, gaskets, bolt sets) counted from the markups by deterministic code.
 - [ ] **Cross-sheet checks.** An off-sheet connector names the other sheet and line, and GenSpec flags a connector with no matching end.
 - [ ] **Revision clouds per revision.** Each change carries its revision letter and triangle, with a list of changes per revision.
 - [ ] **Redline feeds the test pack.** New lines become test sections with their size and length, and tie-in welds become joints in the joint register.
 
 ### Questions for the engineer: design change
 
-- [ ] **Symbols on the existing lines.** What do the red dots and the double bars on the existing 16" lines mean: cut points, spades, or tie-in points?
+- [x] **Red dots.** Answered: a red dot marks a newly constructed pipeline.
+- [ ] **Double bars.** What do the double bars beside each red dot mean: where the new construction starts, a cut, or a spade?
 - [ ] **Line number.** One callout names a line number one digit different from the line it points to. Typo, or a different line?
 - [ ] **Share of the work.** How much of the work is design change redlines compared with test packs? Should design change be its own job type in GenSpec?
 - [ ] **Formats.** Is there a tie-in register, isolation list or MTO format the team already uses? A blank sample of each would set the columns.
