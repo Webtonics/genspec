@@ -85,6 +85,10 @@ describe('symbol texts', () => {
     ]);
   });
 
+  it('prints a new valve with its size before the tag', () => {
+    expect(symbolTexts({ type: 'valve', tag: 'MV-201', size: '12', valvePosition: 'open' }).map((t) => t.text)).toEqual(['12" MV-201', 'OPEN']);
+  });
+
   it('writes the instrument and tie-in numbers inside their bubbles', () => {
     expect(symbolTexts({ type: 'gauge', tag: 'PI-101' }).map((t) => [t.text, t.y, t.ink, t.halo])).toEqual([
       ['PI', -19.8, 'instrument', false],

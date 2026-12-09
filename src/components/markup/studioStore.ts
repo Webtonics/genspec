@@ -4,12 +4,15 @@ import type { FittingKind, MarkupType, Point } from '@/model/types';
 
 export type Tool = 'select' | 'pan' | MarkupType;
 
-/** The toolbar shows test pack tools or design change (redline) tools. Select, pan and notes are in both. */
+/**
+ * The toolbar shows test pack tools or design change (redline) tools. Select, pan, notes
+ * and valves are in both: a valve placed with the design change tools is a new valve.
+ */
 export type ToolSet = 'test' | 'change';
 
 /** The set a tool belongs to, or null for the tools both sets share. */
 export function toolSetOf(tool: Tool): ToolSet | null {
-  if (tool === 'select' || tool === 'pan' || tool === 'callout') return null;
+  if (tool === 'select' || tool === 'pan' || tool === 'callout' || tool === 'valve') return null;
   return isDesignChangeType(tool) ? 'change' : 'test';
 }
 

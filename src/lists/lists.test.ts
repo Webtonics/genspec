@@ -121,8 +121,10 @@ describe('where edits go', () => {
 
 describe('design change lists', () => {
   // A redline: a new 12" pipe teeing off the export line through a reducing tee, a
-  // double block and bleed on it, a tie-in where it starts, an existing line marked
-  // new with the red dot, and two marks that are not material.
+  // double block and bleed and a new valve on it, a tie-in where it starts, an existing
+  // line marked new with the red dot, and two marks that are not material. A second
+  // tie-in is isolated by an existing valve and a blind; another existing valve is only
+  // in the line-up.
   let markups: Markup[] = [];
   const add = (init: Parameters<typeof createMarkup>[1], patch: Parameters<typeof updateMarkup>[2] = {}) => {
     const r = createMarkup(markups, init);
@@ -135,11 +137,15 @@ describe('design change lists', () => {
   add({ type: 'fitting', page: 1, points: [{ x: 650, y: 360 }], fitting: 'crossing' });
   const dbb = add({ type: 'dbb', page: 1, points: [{ x: 690, y: 250 }] }, { size: '8', size2: '1' });
   const tieIn = add({ type: 'tieIn', page: 1, points: [{ x: 602, y: 362 }] }, { size: '12', tieInType: 'hot tap' });
-  add({ type: 'tieIn', page: 1, points: [{ x: 200, y: 600 }] });
+  const tieIn2 = add({ type: 'tieIn', page: 1, points: [{ x: 200, y: 600 }] });
   add({ type: 'newMark', page: 1, points: [{ x: 320, y: 388 }] }, { size: '16' });
+  const newValve = add({ type: 'valve', page: 1, points: [{ x: 730, y: 252 }], isNew: true }, { tag: 'MV-201', size: '12' });
+  add({ type: 'valve', page: 1, points: [{ x: 300, y: 400 }] }, { tag: 'MV-101' });
+  add({ type: 'valve', page: 1, points: [{ x: 230, y: 600 }] }, { tag: 'MV-102', isolates: tieIn2 });
+  add({ type: 'blind', page: 1, points: [{ x: 170, y: 600 }] }, { isolates: tieIn2 });
   const redline: Job = { ...makeDemoJobs()[0], markups };
   const calc = calculateJob(redline, makeDefaultRules());
-  const fields: FieldsByMarkup = { [pipe]: { lengthM: '42' } };
+  const fields: FieldsByMarkup = { [pipe]: { lengthM: '42' }, [newValve]: { valveType: 'Ball' } };
   const l = buildLists(redline, fields, calc, TODAY);
   const value = (rows: typeof l.mto, key: string) => rows.map((r) => r.values[key]);
 
@@ -152,6 +158,30 @@ describe('design change lists', () => {
     expect(displayValue(col('tieIns', 'tieInType'), l.tieIns[0], redline)).toBe('Hot tap');
   });
 
+  it('fills the isolation of each tie-in from the points that isolate it', () => {
+    expect(value(l.tieIns, 'isolation')).toEqual(['DBB-1', 'MV-102, B1']);
+    expect(l.tieIns[0].defaulted.isolation).toBe(true);
+  });
+
+  it('lists every double block and bleed, and the valves and blinds linked to a tie-in', () => {
+    expect(value(l.isolations, 'tag')).toEqual(['DBB-1', 'MV-102', 'B1']);
+    expect(value(l.isolations, 'kind')).toEqual(['Double block and bleed', 'Single valve', 'Blind (positive isolation)']);
+    // The double block and bleed has no tie-in chosen, so it takes the nearest on its sheet.
+    expect(value(l.isolations, 'tieIn')).toEqual(['TI-01', 'TI-02', 'TI-02']);
+    expect(value(l.isolations, 'isoState')).toEqual(['Blocks locked closed, bleed open', 'Locked closed', 'Blind in']);
+    expect(l.isolations[0].defaulted.isoState).toBe(true);
+  });
+
+  it('lists new valves and double block and bleeds, with the new line they sit on', () => {
+    expect(value(l.newValves, 'tag')).toEqual(['MV-201', 'DBB-1']);
+    expect(value(l.newValves, 'kind')).toEqual(['Valve', 'Double block and bleed, 1" bleed']);
+    expect(value(l.newValves, 'size')).toEqual(['12', '8']);
+    expect(value(l.newValves, 'lineNo')).toEqual(['12"-EXP-002', '12"-EXP-002']);
+    expect(value(l.newValves, 'valveType')).toEqual(['Ball', '']);
+    // A new valve still needs a line-up position for the test that follows.
+    expect(l.lineup.map((r) => r.values.tag)).toEqual(expect.arrayContaining(['MV-201', 'MV-101', 'MV-102']));
+  });
+
   it('lists drawn new pipe and lines marked new with the red dot', () => {
     expect(value(l.newLines, 'tag')).toEqual(['12"-EXP-002', 'NC-1']);
     expect(value(l.newLines, 'shownAs')).toEqual(['New pipe', 'Red dot marker']);
@@ -159,12 +189,13 @@ describe('design change lists', () => {
   });
 
   it('takes off material from the redline, leaving out marks that are not material', () => {
-    expect(value(l.mto, 'tag')).toEqual(['12"-EXP-002', 'FT-1', 'DBB-1']);
-    expect(value(l.mto, 'item')).toEqual(['Pipe', 'Reducing tee', 'Double block and bleed: 2 block valves, 1 bleed valve']);
-    expect(value(l.mto, 'sizeText')).toEqual(['12"', '12" x 8"', '8", 1" bleed']);
-    expect(value(l.mto, 'unit')).toEqual(['m', 'ea', 'set']);
+    // Existing valves are not material; the new one takes its type from the new valve list.
+    expect(value(l.mto, 'tag')).toEqual(['12"-EXP-002', 'FT-1', 'MV-201', 'DBB-1']);
+    expect(value(l.mto, 'item')).toEqual(['Pipe', 'Reducing tee', 'Ball valve', 'Double block and bleed: 2 block valves, 1 bleed valve']);
+    expect(value(l.mto, 'sizeText')).toEqual(['12"', '12" x 8"', '12"', '8", 1" bleed']);
+    expect(value(l.mto, 'unit')).toEqual(['m', 'ea', 'ea', 'set']);
     // Pipe length follows the new line list until a quantity is typed in the take-off.
-    expect(value(l.mto, 'qty')).toEqual(['42', '1', '1']);
+    expect(value(l.mto, 'qty')).toEqual(['42', '1', '1', '1']);
     expect(l.mto[0].defaulted.qty).toBe(true);
   });
 
@@ -208,7 +239,9 @@ describe('Excel export', () => {
       'Joint register',
       'Gauges and recorders',
       'Tie-in register',
+      'Isolations',
       'New lines',
+      'New valves',
       'Material take-off',
     ]);
 

@@ -1,7 +1,7 @@
 import { Check, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
-import { groupByType, isDesignChangeType, isPolylineType, isRotatable, rotationPeriod } from '@/markup/ops';
+import { ISOLATION_TYPES, groupByType, isDesignChangeType, isPolylineType, isRotatable, isolatedTieIn, rotationPeriod } from '@/markup/ops';
 import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
 import { removalBox } from '@/markup/symbols';
 import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
@@ -118,6 +118,9 @@ function sizeLabels(m: Markup): [string, string | null] | null {
       return ['Size (in)', null];
     case 'dbb':
       return ['Valve size (in)', 'Bleed size (in)'];
+    case 'valve':
+      // Existing valves are marked for the line-up only; a new valve needs its size.
+      return m.isNew || m.size ? ['Valve size (in)', null] : null;
     case 'fitting': {
       const kind = m.fitting ?? 'reducer';
       if (kind === 'reducer') return ['Large end (in)', 'Small end (in)'];
@@ -149,6 +152,37 @@ function SizeFields({ job, markup }: { job: Job; markup: Markup }) {
         </Field>
       )}
     </div>
+  );
+}
+
+/** The tie-in a valve, blind or double block and bleed isolates, for the isolation list. */
+function IsolatesField({ job, markup }: { job: Job; markup: Markup }) {
+  const tieIns = job.markups.filter((m) => m.type === 'tieIn');
+  if (!ISOLATION_TYPES.includes(markup.type) || tieIns.length === 0) return null;
+  const isDbb = markup.type === 'dbb';
+  const nearest = isDbb ? isolatedTieIn(job.markups, { ...markup, isolates: undefined }) : undefined;
+  return (
+    <Field label="Isolates tie-in" htmlFor="markup-isolates">
+      <select
+        id="markup-isolates"
+        value={markup.isolates ?? ''}
+        onChange={(e) => updateSelected(job.id, { isolates: e.target.value || undefined })}
+        className={cx(control, 'h-9 cursor-pointer')}
+      >
+        <option value="">{isDbb ? (nearest ? `Nearest (${nearest.tag})` : 'Nearest (none on this sheet)') : 'None'}</option>
+        {tieIns.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.tag}
+            {t.page !== markup.page ? ` (page ${t.page})` : ''}
+          </option>
+        ))}
+      </select>
+      <p className="mt-1.5 text-xs text-muted">
+        {isDbb
+          ? 'A double block and bleed is always on the isolation list, against the nearest tie-in on its sheet unless you choose one.'
+          : 'Puts it on the isolation list for that tie-in.'}
+      </p>
+    </Field>
   );
 }
 
@@ -249,6 +283,18 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         </Field>
       )}
 
+      {markup.type === 'valve' && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={Boolean(markup.isNew)}
+            onChange={(e) => updateSelected(job.id, { isNew: e.target.checked })}
+            className="size-4 cursor-pointer accent-primary"
+          />
+          New valve, part of the design change
+        </label>
+      )}
+
       <SizeFields job={job} markup={markup} />
 
       {markup.type === 'tieIn' && (
@@ -316,6 +362,8 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
           </p>
         </Field>
       )}
+
+      <IsolatesField job={job} markup={markup} />
 
       {!isCallout && !isDesignChangeType(markup.type) && (
         <Field label="Test section" htmlFor="markup-section">

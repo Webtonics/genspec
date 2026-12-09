@@ -27,6 +27,26 @@ export const draftPointsToFinish = (type: DraftType): number | null => (type ===
 export const DESIGN_CHANGE_TYPES: readonly MarkupType[] = ['newLine', 'newMark', 'fitting', 'dbb', 'tieIn', 'offSheet', 'removal'];
 export const isDesignChangeType = (type: MarkupType) => DESIGN_CHANGE_TYPES.includes(type);
 
+/** Markups that can isolate a tie-in, for the isolation list. */
+export const ISOLATION_TYPES: readonly MarkupType[] = ['dbb', 'valve', 'blind'];
+
+/**
+ * The tie-in an isolation point protects: the one chosen for it, else, for a double block
+ * and bleed (always an isolation), the nearest tie-in on its sheet.
+ */
+export function isolatedTieIn(markups: Markup[], m: Markup): Markup | undefined {
+  if (m.isolates) return markups.find((t) => t.id === m.isolates && t.type === 'tieIn');
+  if (m.type !== 'dbb') return undefined;
+  const p = m.points[0];
+  let best: { t: Markup; d: number } | undefined;
+  for (const t of markups) {
+    if (t.type !== 'tieIn' || t.page !== m.page) continue;
+    const d = Math.hypot(t.points[0].x - p.x, t.points[0].y - p.y);
+    if (!best || d < best.d) best = { t, d };
+  }
+  return best?.t;
+}
+
 /** Symbols that sit on a pipe and turn with it on vertical lines. */
 const ROTATABLE: readonly MarkupType[] = ['valve', 'blind', 'joint', 'fitting', 'dbb', 'offSheet', 'newMark'];
 export const isRotatable = (type: MarkupType) => ROTATABLE.includes(type);
@@ -60,6 +80,8 @@ export type NewMarkup = {
   text?: string;
   /** Fitting kind, for the Fitting tool. */
   fitting?: FittingKind;
+  /** A valve placed with the design change tools: new work. */
+  isNew?: boolean;
 };
 
 export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Markup[]; markup: Markup } {
@@ -74,6 +96,7 @@ export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Mar
     ...(init.sectionId ? { sectionId: init.sectionId } : {}),
     ...(init.type === 'valve' || init.type === 'dbb' ? { valvePosition: init.valvePosition ?? DEFAULT_VALVE_POSITION } : {}),
     ...(init.type === 'fitting' ? { fitting: init.fitting ?? 'reducer' } : {}),
+    ...(init.type === 'valve' && init.isNew ? { isNew: true } : {}),
     ...(init.text?.trim() ? { text: init.text } : {}),
   };
   const next = retag([...markups, markup]);
@@ -104,6 +127,8 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('size' in patch && !patch.size?.trim()) delete updated.size;
     if ('size2' in patch && !patch.size2?.trim()) delete updated.size2;
     if ('tieInType' in patch && !patch.tieInType) delete updated.tieInType;
+    if ('isNew' in patch && !patch.isNew) delete updated.isNew;
+    if ('isolates' in patch && !patch.isolates) delete updated.isolates;
     if ('rotation' in patch && !patch.rotation) delete updated.rotation;
     return updated;
   });
@@ -111,7 +136,16 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
 }
 
 export function deleteMarkup(markups: Markup[], id: string): Markup[] {
-  return retag(markups.filter((m) => m.id !== id));
+  // Isolation points linked to a deleted tie-in lose the link.
+  const kept = markups
+    .filter((m) => m.id !== id)
+    .map((m) => {
+      if (m.isolates !== id) return m;
+      const unlinked = { ...m };
+      delete unlinked.isolates;
+      return unlinked;
+    });
+  return retag(kept);
 }
 
 /** Shift points by a delta, limited so the whole shape stays on the page. */

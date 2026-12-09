@@ -38,7 +38,7 @@ export const JOB_PAGE_BY_KEY: Record<JobPageKey, JobPage> = {
     key: 'lists',
     label: 'Lists',
     icon: ListChecks,
-    description: 'Test pack lists and design change lists (tie-ins, new lines, material), generated live from the markups.',
+    description: 'Test pack and design change lists, generated live from the markups.',
   },
   calculations: {
     key: 'calculations',

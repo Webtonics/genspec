@@ -6,6 +6,7 @@
 import type { JobCalc } from '@/calc';
 import { fmtNumber, fmtValue } from '@/lib/format';
 import { distanceToPolyline } from '@/markup/geometry';
+import { ISOLATION_TYPES, isolatedTieIn } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
 import { FITTING_LABELS, MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
@@ -61,24 +62,28 @@ const STAGE_DEFAULTS: Partial<Record<MarkupType, { fill: ValvePosition; test: Va
 /** Per-row extras: defaults for list fields, read-only derived values and status tones. */
 type RowExtras = { defaults?: Record<string, string>; derived?: Record<string, string>; tones?: Record<string, Tone> };
 
-/** A new pipe this close to a tie-in (in drawing points) is taken as the line it connects. */
-const TIE_IN_REACH = 30;
+/** A new pipe this close to a tie-in or valve (in drawing points) is taken as the line it is on. */
+const NEW_LINE_REACH = 30;
 
-/** The new pipe a tie-in connects: the nearest one on its sheet, within reach. */
-function newLineAt(job: Job, tieIn: Markup): Markup | undefined {
-  const p = tieIn.points[0];
+/** The new pipe a tie-in connects or a valve sits on: the nearest one on its sheet, within reach. */
+function newLineAt(job: Job, item: Markup): Markup | undefined {
+  const p = item.points[0];
   let best: { m: Markup; d: number } | undefined;
   for (const m of job.markups) {
-    if (m.type !== 'newLine' || m.page !== tieIn.page) continue;
+    if (m.type !== 'newLine' || m.page !== item.page) continue;
     const d = distanceToPolyline(p, m.points);
-    if (d <= TIE_IN_REACH && (!best || d < best.d)) best = { m, d };
+    if (d <= NEW_LINE_REACH && (!best || d < best.d)) best = { m, d };
   }
   return best?.m;
 }
 
-/** What one row of the take-off is: item, size text and unit. */
-function takeOffItem(m: Markup): { item: string; sizeText: string; unit: string } {
+/** What one row of the take-off is: item, size text and unit. A valve takes its type from the new valve list. */
+function takeOffItem(m: Markup, fields: FieldsByMarkup): { item: string; sizeText: string; unit: string } {
   if (m.type === 'newLine') return { item: 'Pipe', sizeText: fmtSize(m.size), unit: 'm' };
+  if (m.type === 'valve') {
+    const kind = fields[m.id]?.valveType;
+    return { item: kind ? `${kind} valve` : 'Valve', sizeText: fmtSize(m.size), unit: 'ea' };
+  }
   if (m.type === 'dbb') {
     const bleed = fmtSize(m.size2);
     return {
@@ -89,6 +94,13 @@ function takeOffItem(m: Markup): { item: string; sizeText: string; unit: string 
   }
   return { item: FITTING_LABELS[m.fitting ?? 'reducer'], sizeText: fittingSizeLabel(m), unit: 'ea' };
 }
+
+/** Isolation list: what each kind of isolation point is, and the state it must be held in. */
+const ISOLATION_ITEMS: Partial<Record<MarkupType, { kind: string; state: string }>> = {
+  dbb: { kind: 'Double block and bleed', state: 'Blocks locked closed, bleed open' },
+  valve: { kind: 'Single valve', state: 'Locked closed' },
+  blind: { kind: 'Blind (positive isolation)', state: 'Blind in' },
+};
 
 const ITEM_LABELS: Partial<Record<MarkupType, string>> = {
   valve: 'Valve',
@@ -109,6 +121,14 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
     if (v?.highPointBarg === undefined || v.lowPointBarg === undefined) return '';
     return `${fmtNumber(v.highPointBarg, 2)} to ${fmtNumber(v.lowPointBarg, 2)}`;
   };
+
+  // Isolation points by the tie-in they protect, for the tie-in register.
+  const isolationsByTieIn = new Map<string, string[]>();
+  for (const m of job.markups) {
+    if (!ISOLATION_TYPES.includes(m.type) || (m.type !== 'dbb' && !m.isolates)) continue;
+    const tieIn = isolatedTieIn(job.markups, m);
+    if (tieIn) isolationsByTieIn.set(tieIn.id, [...(isolationsByTieIn.get(tieIn.id) ?? []), m.tag]);
+  }
 
   const rowsFor = (key: ListKey, extras: (m: Markup) => RowExtras): ListRow[] => {
     const def = LIST_BY_KEY[key];
@@ -172,18 +192,38 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
     }),
 
     tieIns: rowsFor('tieIns', (m) => ({
-      defaults: { newLine: newLineAt(job, m)?.tag ?? '', status: 'Planned' },
+      defaults: {
+        newLine: newLineAt(job, m)?.tag ?? '',
+        isolation: (isolationsByTieIn.get(m.id) ?? []).join(', '),
+        status: 'Planned',
+      },
       derived: { sheet: `Page ${m.page}` },
     })),
+
+    isolations: rowsFor('isolations', (m) => {
+      const item = ISOLATION_ITEMS[m.type] ?? { kind: MARKUP_TYPE_LABELS[m.type], state: '' };
+      return {
+        defaults: { isoState: item.state },
+        derived: { kind: item.kind, tieIn: isolatedTieIn(job.markups, m)?.tag ?? '' },
+      };
+    }),
 
     newLines: rowsFor('newLines', (m) => ({
       derived: { shownAs: m.type === 'newMark' ? 'Red dot marker' : 'New pipe' },
     })),
 
+    newValves: rowsFor('newValves', (m) => {
+      const bleed = fmtSize(m.size2);
+      return {
+        defaults: { lineNo: newLineAt(job, m)?.tag ?? '' },
+        derived: { kind: m.type === 'dbb' ? `Double block and bleed${bleed ? `, ${bleed} bleed` : ''}` : 'Valve' },
+      };
+    }),
+
     mto: rowsFor('mto', (m) => ({
       // Pipe is measured: its length comes from the new line list until a quantity is typed here.
       defaults: { qty: m.type === 'newLine' ? (fields[m.id]?.lengthM ?? '') : '1' },
-      derived: takeOffItem(m),
+      derived: takeOffItem(m, fields),
     })),
   };
 }

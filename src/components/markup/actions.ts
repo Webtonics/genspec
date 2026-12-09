@@ -48,14 +48,18 @@ export function placeSymbol(jobId: string, type: SymbolType, point: Point, texts
   const job = getJob(jobId);
   if (!job) return;
   const studio = useStudio.getState();
+  // A valve placed with the design change tools is new work: its tag is not on the drawing
+  // yet (the nearest printed tag belongs to an existing valve).
+  const isNew = type === 'valve' && studio.toolSet === 'change';
   const { markups, markup } = createMarkup(job.markups, {
     type,
     page: studio.pageNumber,
     points: [point],
     // Design change items describe the drawing, not a test section.
-    sectionId: isDesignChangeType(type) ? undefined : sectionForNewMarkups(job, studio.newSectionId),
-    tag: type === 'valve' ? drawingTagForValve(job, point, texts) : undefined,
+    sectionId: isDesignChangeType(type) || isNew ? undefined : sectionForNewMarkups(job, studio.newSectionId),
+    tag: type === 'valve' && !isNew ? drawingTagForValve(job, point, texts) : undefined,
     ...(type === 'fitting' ? { fitting: studio.fittingKind } : {}),
+    ...(isNew ? { isNew } : {}),
   });
   commit(jobId, markups);
   studio.select(markup.id);

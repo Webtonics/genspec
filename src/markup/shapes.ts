@@ -294,8 +294,10 @@ export function symbolTexts(m: SymbolSpec): SymbolText[] {
       return tag ? [vertical ? label(tag, 10, -4) : label(tag, 6, -7)] : [];
     case 'valve': {
       const pos = positionAbbrev(m.valvePosition);
+      // A new valve carries its size with the tag, like a double block and bleed.
+      const sizeTag = [fmtSize(m.size), tag].filter(Boolean).join(' ');
       return [
-        ...(tag ? [vertical ? label(tag, 10, -2) : label(tag, 0, -10.5, 'middle')] : []),
+        ...(sizeTag ? [vertical ? label(sizeTag, 10, -2) : label(sizeTag, 0, -10.5, 'middle')] : []),
         vertical ? label(pos, 10, 6.5, 'start', 5.6) : label(pos, 0, 16, 'middle', 5.6),
       ];
     }

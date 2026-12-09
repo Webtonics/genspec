@@ -108,6 +108,12 @@ const CHANGE_GROUPS: ToolDef[][] = [
   ],
   [
     def('fitting', 'Fitting', 'T', 'Choose the fitting in the bar over the drawing, then click on the line to place it. R turns it.'),
+    def(
+      'valve',
+      'Valve',
+      'X',
+      'Click on the line to place a new valve. Set its size in the panel: it joins the new valve list and the take-off.',
+    ),
     def('dbb', 'DBB', 'K', 'Click on the line to place a double block and bleed: two block valves with a bleed between, as one isolation.'),
   ],
   [
@@ -126,8 +132,13 @@ export const TOOL_SETS: ToolSetDef[] = [
 /** Toolbar groups for a tool set, in order: select and pan, the set's tools, notes. */
 export const toolGroups = (set: ToolSet): ToolDef[][] => [NAVIGATE, ...(TOOL_SETS.find((s) => s.set === set)?.groups ?? []), ANNOTATE];
 
-/** Every tool, in toolbar order. Keys are single-letter shortcuts and work whichever set is shown. */
-export const TOOLS: ToolDef[] = [...NAVIGATE, ...TEST_GROUPS.flat(), ...CHANGE_GROUPS.flat(), ...ANNOTATE];
+const ALL_TOOLS = [...NAVIGATE, ...TEST_GROUPS.flat(), ...CHANGE_GROUPS.flat(), ...ANNOTATE];
+
+/**
+ * Every tool once, in toolbar order. Keys are single-letter shortcuts and work whichever
+ * set is shown. The valve tool is in both sets: in the design change set it places a new valve.
+ */
+export const TOOLS: ToolDef[] = ALL_TOOLS.filter((t, i) => ALL_TOOLS.findIndex((u) => u.tool === t.tool) === i);
 
 /** Markup types of a tool set, in toolbar order, with notes. */
 export const setMarkupTypes = (set: ToolSet) =>
@@ -138,4 +149,6 @@ export const setMarkupTypes = (set: ToolSet) =>
 
 export const TOOL_BY_KEY: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key, t.tool]));
 
-export const toolDef = (tool: Tool) => TOOLS.find((t) => t.tool === tool) ?? TOOLS[0];
+/** A tool's definition as a tool set shows it: the valve tool's hint differs between sets. */
+export const toolDef = (tool: Tool, set?: ToolSet) =>
+  (set && toolGroups(set).flat().find((t) => t.tool === tool)) || TOOLS.find((t) => t.tool === tool) || TOOLS[0];

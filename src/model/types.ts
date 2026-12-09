@@ -133,7 +133,7 @@ export type Markup = {
   tag: string;
   /** Callout: the note printed on the drawing. Off-sheet connector: the drawing or sheet it continues on. */
   text?: string;
-  /** Nominal size in inches as typed (16, 1-1/2): new pipe, fittings, double block and bleed, tie-in. */
+  /** Nominal size in inches as typed (16, 1-1/2): new pipe, fittings, new valve, double block and bleed, tie-in. */
   size?: string;
   /** Second size in inches: reducer small end, tee branch, or the bleed of a double block and bleed. */
   size2?: string;
@@ -145,6 +145,13 @@ export type Markup = {
   highlight?: boolean;
   /** Valve, or double block and bleed (both block valves). */
   valvePosition?: ValvePosition;
+  /** Valve only: new work, placed with the design change tools. Listed as a new valve and in the take-off. */
+  isNew?: boolean;
+  /**
+   * Valve, blind or double block and bleed: the id of the tie-in it isolates, for the
+   * isolation list. A double block and bleed without one isolates the nearest tie-in on its sheet.
+   */
+  isolates?: string;
   sectionId?: string;
   notes?: string;
   /** The tag was typed by the engineer or read from the drawing, so renumbering leaves it alone. */

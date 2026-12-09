@@ -227,10 +227,14 @@ describe('a design change redline', () => {
     expect(titles.slice(titles.indexOf('Gauge and recorder list'))).toEqual([
       'Gauge and recorder list',
       'Tie-in register',
+      'Isolation list',
       'New line list',
+      'New valve list',
       'Material take-off',
       'Sign-off sheet',
     ]);
+    const isolations = texts[pack.parts.find((p) => p.title === 'Isolation list')!.firstPage - 1];
+    expect(isolations).toMatch(/DBB-1.*Double block and bleed.*TI-01/);
     const mto = texts[pack.parts.find((p) => p.title === 'Material take-off')!.firstPage - 1];
     expect(mto).toMatch(/12"-EXP-002.*Pipe.*12"/);
     expect(mto).toMatch(/DBB-1.*Double block and bleed.*8", 1" bleed.*set/);

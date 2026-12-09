@@ -393,6 +393,7 @@ function SelectionBar({ job }: { job: Job }) {
 /** What the current tool does, pointer position in points, and zoom. */
 function StatusBar() {
   const tool = useStudio((s) => s.tool);
+  const toolSet = useStudio((s) => s.toolSet);
   const cursor = useStudio((s) => s.cursor);
   const zoom = useStudio((s) => s.zoom);
   const draftLength = useStudio((s) => s.draft.length);
@@ -415,8 +416,8 @@ function StatusBar() {
         ? `${points} Keep tapping, then tap Finish.`
         : `${points} Keep clicking, then double-click or Enter to finish. Esc cancels.`
       : touch
-        ? toolDef(tool).touchHint
-        : toolDef(tool).hint;
+        ? toolDef(tool, toolSet).touchHint
+        : toolDef(tool, toolSet).hint;
 
   return (
     <div className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-3 text-xs text-muted sm:px-4">

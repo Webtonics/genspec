@@ -11,6 +11,7 @@ import {
   isPolylineType,
   isRotatable,
   isSymbolType,
+  isolatedTieIn,
   moveVertex,
   nextRotation,
   rotationPeriod,
@@ -145,6 +146,42 @@ describe('design change markups', () => {
     expect(cleared[0]).not.toHaveProperty('size');
     expect(cleared[0]).not.toHaveProperty('size2');
     expect(cleared[0]).not.toHaveProperty('rotation');
+  });
+
+  it('marks only valves as new, and clears the flag when unticked', () => {
+    const { markups, markup } = createMarkup([], { type: 'valve', page: 1, points: [{ x: 1, y: 1 }], isNew: true });
+    expect(markup.isNew).toBe(true);
+    expect(createMarkup([], { type: 'blind', page: 1, points: [{ x: 1, y: 1 }], isNew: true }).markup).not.toHaveProperty('isNew');
+    expect(updateMarkup(markups, markup.id, { isNew: false })[0]).not.toHaveProperty('isNew');
+  });
+
+  it('links isolation points to a tie-in, the nearest one for a double block and bleed', () => {
+    let markups: Markup[] = [];
+    const add = (type: Markup['type'], x: number, page = 1) => {
+      const r = createMarkup(markups, { type, page, points: [{ x, y: 100 }] });
+      markups = r.markups;
+      return r.markup.id;
+    };
+    const near = add('tieIn', 100);
+    const far = add('tieIn', 500);
+    add('tieIn', 210, 2);
+    const dbb = add('dbb', 200);
+    const valve = add('valve', 480);
+    const get = (id: string) => markups.find((m) => m.id === id)!;
+
+    expect(isolatedTieIn(markups, get(dbb))?.id).toBe(near);
+    // A valve isolates nothing until a tie-in is chosen for it.
+    expect(isolatedTieIn(markups, get(valve))).toBeUndefined();
+    markups = updateMarkup(markups, valve, { isolates: far });
+    markups = updateMarkup(markups, dbb, { isolates: far });
+    expect(isolatedTieIn(markups, get(valve))?.id).toBe(far);
+    expect(isolatedTieIn(markups, get(dbb))?.id).toBe(far);
+
+    // Deleting the tie-in drops the links: the valve leaves the isolation list, the DBB goes back to the nearest.
+    markups = deleteMarkup(markups, far);
+    expect(get(valve)).not.toHaveProperty('isolates');
+    expect(isolatedTieIn(markups, get(dbb))?.id).toBe(near);
+    expect(updateMarkup(markups, dbb, { isolates: undefined }).find((m) => m.id === dbb)).not.toHaveProperty('isolates');
   });
 });
 

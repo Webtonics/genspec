@@ -1,5 +1,5 @@
 /**
- * The lists generated from the markups: five for the test pack, three for a design
+ * The lists generated from the markups: five for the test pack, five for a design
  * change (redline). Columns are shared by the Lists
  * page and the Excel export, so both always show the same fields.
  *
@@ -11,7 +11,17 @@
 import { TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS, VALVE_POSITIONS } from '@/model/options';
 import type { Markup, MarkupType } from '@/model/types';
 
-export type ListKey = 'blinds' | 'ventsDrains' | 'lineup' | 'joints' | 'instruments' | 'tieIns' | 'newLines' | 'mto';
+export type ListKey =
+  | 'blinds'
+  | 'ventsDrains'
+  | 'lineup'
+  | 'joints'
+  | 'instruments'
+  | 'tieIns'
+  | 'isolations'
+  | 'newLines'
+  | 'newValves'
+  | 'mto';
 
 /** Test pack lists, or design change lists that come from a redline. */
 export type ListSet = 'test' | 'change';
@@ -79,6 +89,10 @@ const markupSize = (header = 'Size (in)'): ListColumn => ({ key: 'size', header,
 
 /** Fittings that are marks on the drawing rather than material. */
 const NOT_MATERIAL = ['crossing', 'cut'];
+
+/** Taken off as material: new pipe, real fittings, new valves, double block and bleeds. */
+const isMaterial = (m: Markup) =>
+  m.type === 'fitting' ? !NOT_MATERIAL.includes(m.fitting ?? 'reducer') : m.type === 'valve' ? Boolean(m.isNew) : true;
 
 export const LIST_DEFS: ListDef[] = [
   {
@@ -215,10 +229,34 @@ export const LIST_DEFS: ListDef[] = [
         options: TIE_IN_TYPES.map((t) => ({ value: t, label: TIE_IN_TYPE_LABELS[t] })),
       },
       text('existingLine', 'Existing line', 16, 'e.g. 12"-EXP-001'),
-      text('newLine', 'New line', 16, '12"-EXP-002'),
+      text('newLine', 'New line', 16, 'e.g. 12"-EXP-002'),
       text('isolation', 'Isolation', 22, 'e.g. DBB-1 closed, bleed open'),
       readonly('sheet', 'Sheet', 8),
       select('status', 'Status', 12, options('Planned', 'Isolated', 'Connected')),
+      notes,
+    ],
+  },
+  {
+    key: 'isolations',
+    set: 'change',
+    title: 'Isolation list',
+    sheetName: 'Isolations',
+    fileSlug: 'Isolation-list',
+    description:
+      'Every isolation point for the tie-in work: the tie-in it protects, the state it is held in, and who applied, verified and removed it. A double block and bleed is always listed; to add a valve or blind, choose its tie-in in its properties.',
+    types: ['dbb', 'valve', 'blind'],
+    include: (m) => m.type === 'dbb' || Boolean(m.isolates),
+    empty: 'No isolations yet. Place a double block and bleed, or choose the tie-in a valve or blind isolates in its properties.',
+    columns: [
+      no,
+      tag('Isolation point'),
+      readonly('kind', 'Item', 20),
+      readonly('tieIn', 'Tie-in', 9),
+      text('isoState', 'Required state', 33),
+      text('lockNo', 'Lock / tag no.', 13, 'e.g. L-014'),
+      text('isoApplied', 'Applied by', 15, 'Name, date'),
+      text('isoVerified', 'Verified by', 15, 'Name, date'),
+      text('isoRemoved', 'Removed by', 15, 'Name, date'),
       notes,
     ],
   },
@@ -244,16 +282,39 @@ export const LIST_DEFS: ListDef[] = [
     ],
   },
   {
+    key: 'newValves',
+    set: 'change',
+    title: 'New valve list',
+    sheetName: 'New valves',
+    fileSlug: 'New-valve-list',
+    description: 'Valves the design change adds: valves placed with the design change tools, and double block and bleeds.',
+    types: ['valve', 'dbb'],
+    include: (m) => m.type === 'dbb' || Boolean(m.isNew),
+    empty: 'No new valves yet. Place one with the Valve or DBB tool in the design change tools.',
+    columns: [
+      no,
+      tag('Valve no.'),
+      readonly('kind', 'Item', 22),
+      markupSize(),
+      text('lineNo', 'Line no.', 16, 'e.g. 12"-EXP-002'),
+      select('valveType', 'Valve type', 14, options('Gate', 'Ball', 'Globe', 'Check', 'Butterfly', 'Plug', 'Needle')),
+      text('rating', 'Rating', 16, 'e.g. ASME 600'),
+      select('ends', 'End connection', 15, options('Flanged RF', 'Flanged RTJ', 'Butt weld', 'Socket weld', 'Threaded')),
+      select('operator', 'Operator', 14, options('Hand wheel', 'Lever', 'Gearbox', 'Actuated')),
+      notes,
+    ],
+  },
+  {
     key: 'mto',
     set: 'change',
     title: 'Material take-off',
     sheetName: 'Material take-off',
     fileSlug: 'Material-take-off',
     description:
-      'Rough count of new material, one row per item on the redline. Quantities default to one each and pipe takes its length from the new line list. Default, confirm with engineer.',
-    types: ['newLine', 'fitting', 'dbb'],
-    include: (m) => m.type !== 'fitting' || !NOT_MATERIAL.includes(m.fitting ?? 'reducer'),
-    empty: 'No new pipe, fittings or double block and bleeds marked up yet.',
+      'Rough count of new material, one row per item on the redline. Quantities default to one each, pipe takes its length from the new line list and valves their type from the new valve list. Default, confirm with engineer.',
+    types: ['newLine', 'fitting', 'valve', 'dbb'],
+    include: isMaterial,
+    empty: 'No new pipe, fittings or valves marked up yet.',
     columns: [
       no,
       tag('Item no.'),
