@@ -1,10 +1,11 @@
 import { Check, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
-import { groupByType, isPolylineType, isRotatable } from '@/markup/ops';
+import { groupByType, isDesignChangeType, isPolylineType, isRotatable, rotationPeriod } from '@/markup/ops';
 import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
-import { MARKUP_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
-import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
+import { removalBox } from '@/markup/symbols';
+import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
+import type { FittingKind, Job, Markup, MarkupType, TieInType, ValvePosition } from '@/model/types';
 import { Button, IconButton } from '../ui/Button';
 import { clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
 import { acceptDraft } from './aiActions';
@@ -108,17 +109,63 @@ function CommitInput({
 
 const POSITION_ORDER: ValvePosition[] = ['open', 'closed', 'locked open', 'locked closed'];
 
+/** Labels for a markup's size fields, or null when it has none. Second label null: one size only. */
+function sizeLabels(m: Markup): [string, string | null] | null {
+  switch (m.type) {
+    case 'newLine':
+    case 'tieIn':
+      return ['Size (in)', null];
+    case 'dbb':
+      return ['Valve size (in)', 'Bleed size (in)'];
+    case 'fitting': {
+      const kind = m.fitting ?? 'reducer';
+      if (kind === 'reducer') return ['Large end (in)', 'Small end (in)'];
+      if (kind === 'reducingTee') return ['Run (in)', 'Branch (in)'];
+      return ['Size (in)', null];
+    }
+    default:
+      return null;
+  }
+}
+
+function SizeFields({ job, markup }: { job: Job; markup: Markup }) {
+  const labels = sizeLabels(markup);
+  if (!labels) return null;
+  const [first, second] = labels;
+  return (
+    <div className={cx('grid gap-3', second && 'grid-cols-2')}>
+      <Field label={first} htmlFor="markup-size">
+        <CommitInput id="markup-size" value={markup.size ?? ''} placeholder="e.g. 16" onCommit={(size) => updateSelected(job.id, { size })} />
+      </Field>
+      {second && (
+        <Field label={second} htmlFor="markup-size2">
+          <CommitInput
+            id="markup-size2"
+            value={markup.size2 ?? ''}
+            placeholder={markup.type === 'dbb' ? 'e.g. 1' : 'e.g. 12'}
+            onCommit={(size2) => updateSelected(job.id, { size2 })}
+          />
+        </Field>
+      )}
+    </div>
+  );
+}
+
 function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
   const select = useStudio((s) => s.select);
   const isLine = isPolylineType(markup.type);
   const isCallout = markup.type === 'callout';
+  const isRemoval = markup.type === 'removal';
+  const hasValves = markup.type === 'valve' || markup.type === 'dbb';
   const p = markup.points[0];
+  const removal = isRemoval ? removalBox(markup.points) : null;
+  const period = rotationPeriod(markup);
 
   return (
     <div className="space-y-5 p-4">
       <div className="flex items-start gap-3">
         <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-sheet ring-1 ring-line">
-          <MarkupIcon type={markup.type} className="size-9" />
+          <MarkupIcon type={markup.type} fitting={markup.fitting} className="size-9" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{MARKUP_TYPE_LABELS[markup.type]}</div>
@@ -171,7 +218,57 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         </Field>
       )}
 
-      <Field label="Tag" htmlFor="markup-tag">
+      {markup.type === 'fitting' && (
+        <Field label="Fitting" htmlFor="markup-fitting">
+          <select
+            id="markup-fitting"
+            value={markup.fitting ?? 'reducer'}
+            onChange={(e) => updateSelected(job.id, { fitting: e.target.value as FittingKind })}
+            className={cx(control, 'h-9 cursor-pointer')}
+          >
+            {FITTING_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {FITTING_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      {markup.type === 'offSheet' && (
+        <Field label="Continues on" htmlFor="markup-text">
+          <CommitInput
+            id="markup-text"
+            autoFocus={!markup.text}
+            value={markup.text ?? ''}
+            placeholder="e.g. DEC-EXP-PID-2002"
+            onCommit={(text) => updateSelected(job.id, { text })}
+          />
+          <p className="mt-1.5 text-xs text-muted">The drawing or sheet the line continues on, printed by the arrow.</p>
+        </Field>
+      )}
+
+      <SizeFields job={job} markup={markup} />
+
+      {markup.type === 'tieIn' && (
+        <Field label="Tie-in type" htmlFor="markup-tie-in-type">
+          <select
+            id="markup-tie-in-type"
+            value={markup.tieInType ?? ''}
+            onChange={(e) => updateSelected(job.id, { tieInType: (e.target.value || undefined) as TieInType | undefined })}
+            className={cx(control, 'h-9 cursor-pointer')}
+          >
+            <option value="">Not set</option>
+            {TIE_IN_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {TIE_IN_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+
+      <Field label={markup.type === 'newLine' ? 'Line number' : 'Tag'} htmlFor="markup-tag">
         <CommitInput id="markup-tag" value={markup.tag} onCommit={(tag) => updateSelected(job.id, { tag })} className="font-mono" />
         <p className="mt-1.5 text-xs text-muted">
           {markup.tagLocked ? (
@@ -181,14 +278,16 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
                 Use auto tag
               </button>
             </>
+          ) : markup.type === 'newLine' ? (
+            'Type the line number, e.g. 12"-EXP-002. Until then it is numbered NL-1, NL-2...'
           ) : (
             'Auto tag. Renumbers when markups of this type are deleted.'
           )}
         </p>
       </Field>
 
-      {markup.type === 'valve' && (
-        <Field label="Valve position">
+      {hasValves && (
+        <Field label={markup.type === 'dbb' ? 'Block valves' : 'Valve position'}>
           <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Valve position">
             {POSITION_ORDER.map((pos) => {
               const active = (markup.valvePosition ?? 'closed') === pos;
@@ -209,11 +308,15 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
               );
             })}
           </div>
-          <p className="mt-1.5 text-xs text-muted">With the Valve tool, click a marked valve to toggle open or closed.</p>
+          <p className="mt-1.5 text-xs text-muted">
+            {markup.type === 'dbb'
+              ? 'Both block valves. The bleed shows open while they are closed, to prove the isolation.'
+              : 'With the Valve tool, click a marked valve to toggle open or closed.'}
+          </p>
         </Field>
       )}
 
-      {!isCallout && (
+      {!isCallout && !isDesignChangeType(markup.type) && (
         <Field label="Test section" htmlFor="markup-section">
           <select
             id="markup-section"
@@ -237,7 +340,7 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
             id="markup-notes"
             multiline
             value={markup.notes ?? ''}
-            placeholder="e.g. 600# spectacle blind, confirm rating"
+            placeholder={isRemoval ? 'e.g. Existing 16" line and its supports' : 'e.g. 600# spectacle blind, confirm rating'}
             onCommit={(notes) => updateSelected(job.id, { notes })}
           />
         </Field>
@@ -250,7 +353,9 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
               <RotateCw size={14} />
               Rotate 90°
             </Button>
-            <span className="text-xs text-muted">{markup.rotation ? 'On a vertical line' : 'On a horizontal line'} (R)</span>
+            <span className="text-xs text-muted">
+              {period === 180 ? (markup.rotation ? 'On a vertical line' : 'On a horizontal line') : `Turned ${markup.rotation ?? 0}° clockwise`} (R)
+            </span>
           </div>
         </Field>
       )}
@@ -259,9 +364,12 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         <p className="font-mono text-xs text-muted">
           {isLine
             ? `${markup.points.length} points, page ${markup.page}`
-            : `Page ${markup.page}, ${isCallout ? 'arrow at ' : ''}x ${p.x.toFixed(1)} pt, y ${p.y.toFixed(1)} pt`}
+            : removal
+              ? `Page ${markup.page}, box ${removal.width.toFixed(0)} x ${removal.height.toFixed(0)} pt`
+              : `Page ${markup.page}, ${isCallout ? 'arrow at ' : ''}x ${p.x.toFixed(1)} pt, y ${p.y.toFixed(1)} pt`}
         </p>
         {isCallout && <p className="mt-1 text-xs text-muted">Drag the note to move it with its arrow, or drag a square handle to move one end.</p>}
+        {isRemoval && <p className="mt-1 text-xs text-muted">Drag the box to move it, or drag a corner handle to resize it.</p>}
       </Field>
 
       <Button variant="danger" className="w-full border border-line" onClick={() => deleteSelected(job.id)}>
@@ -319,7 +427,8 @@ function MarkupList({ job }: { job: Job }) {
                     >
                       {m.aiDraft && <span className="mr-1 font-sans text-[9px] font-bold text-ai-draft">AI</span>}
                       {m.tag}
-                      {m.type === 'valve' && (
+                      {m.type === 'fitting' && <span className="ml-1 font-sans font-normal text-muted">{FITTING_LABELS[m.fitting ?? 'reducer']}</span>}
+                      {(m.type === 'valve' || m.type === 'dbb') && (
                         <span className="ml-1 font-sans font-normal text-muted">{positionAbbrev(m.valvePosition)}</span>
                       )}
                     </button>

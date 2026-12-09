@@ -5,7 +5,7 @@ import { bounds } from '@/markup/geometry';
 import { isDraftType } from '@/markup/ops';
 import { pageTurn } from '@/markup/sheet';
 import { cx } from '@/lib/cx';
-import { MARKUP_TYPE_LABELS } from '@/model/options';
+import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, MarkupType } from '@/model/types';
 import { usePdfDocument, usePdfPage } from '@/pdf/usePdf';
 import { Button, IconButton } from '../ui/Button';
@@ -14,7 +14,7 @@ import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
 import { MarkupOverlay } from './MarkupOverlay';
 import { PdfCanvas, ScadaPdfFilter } from './PdfCanvas';
 import { useStudio } from './studioStore';
-import { TOOLS, toolDef } from './tools';
+import { setMarkupTypes, toolDef } from './tools';
 
 /** Space around the page inside the scroll area, px. Phones get less so the page fits larger. */
 const PAD = 40;
@@ -176,6 +176,7 @@ export function DrawingViewer({ job }: { job: Job }) {
 
         <MarkupLegend job={job} />
         <DraftBar jobId={job.id} />
+        <FittingBar />
         <SelectionBar job={job} />
         <ScadaPdfFilter />
       </div>
@@ -215,16 +216,24 @@ const LEGEND_LABELS: Record<MarkupType, string> = {
   gauge: 'Gauge',
   recorder: 'Recorder',
   callout: 'Note',
+  newLine: 'New pipe',
+  fitting: 'Fitting',
+  dbb: 'DBB',
+  tieIn: 'Tie-in',
+  offSheet: 'Off-sheet',
+  removal: 'Removal',
 };
-
-const LEGEND_TYPES = TOOLS.map((t) => t.tool).filter((t): t is MarkupType => t !== 'select' && t !== 'pan');
 
 /** Small floating key to the markup symbols, with counts for this job. */
 function MarkupLegend({ job }: { job: Job }) {
   const show = useStudio((s) => s.showLegend);
   const toggle = useStudio((s) => s.toggleLegend);
+  const toolSet = useStudio((s) => s.toolSet);
   const counts = new Map<MarkupType, number>();
   for (const m of job.markups) counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
+  // The tools on show, then anything else already on the job.
+  const shown = setMarkupTypes(toolSet);
+  const legendTypes = [...shown, ...setMarkupTypes(toolSet === 'test' ? 'change' : 'test').filter((t) => !shown.includes(t) && counts.has(t))];
 
   if (!show) {
     return (
@@ -253,7 +262,7 @@ function MarkupLegend({ job }: { job: Job }) {
         </button>
       </div>
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1 p-2.5">
-        {LEGEND_TYPES.map((type) => {
+        {legendTypes.map((type) => {
           const n = counts.get(type) ?? 0;
           return (
             <li key={type} className={cx('flex items-center gap-1.5 text-[11px]', n ? 'text-ink' : 'text-muted')}>
@@ -266,6 +275,42 @@ function MarkupLegend({ job }: { job: Job }) {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** The fitting the Fitting tool places: reducer, reducing tee, cap, crossing or cut point. */
+function FittingBar() {
+  const tool = useStudio((s) => s.tool);
+  const kind = useStudio((s) => s.fittingKind);
+  const setKind = useStudio((s) => s.setFittingKind);
+  if (tool !== 'fitting') return null;
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Fitting to place"
+      data-testid="fitting-bar"
+      className="absolute left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-surface p-1 shadow-lg ring-1 ring-line max-md:bottom-3 md:top-3"
+    >
+      {FITTING_KINDS.map((k) => {
+        const active = k === kind;
+        return (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => setKind(k)}
+            className={cx(
+              'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium whitespace-nowrap transition-colors',
+              active ? 'bg-primary/10 text-primary ring-1 ring-primary/50' : 'text-ink hover:bg-surface-2',
+            )}
+          >
+            <MarkupIcon type="fitting" fitting={k} className="size-5" />
+            {FITTING_LABELS[k]}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -360,6 +405,10 @@ function StatusBar() {
       ? touch
         ? 'Now tap where the note goes.'
         : 'Now click where the note goes. Esc cancels.'
+      : draftLength && tool === 'removal'
+      ? touch
+        ? 'Now tap the opposite corner.'
+        : 'Now click the opposite corner. Esc cancels.'
       : draftLength
       ? touch
         ? `${points} Keep tapping, then tap Finish.`

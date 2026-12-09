@@ -4,7 +4,7 @@
  * settings on the job's drawing; the PDF itself is never changed.
  */
 import type { Drawing, Markup, Point } from '@/model/types';
-import { isRotatable } from './ops';
+import { isRotatable, nextRotation, rotationPeriod } from './ops';
 
 export type Quarter = 0 | 90 | 180 | 270;
 
@@ -39,8 +39,8 @@ export function turnPoint(p: Point, size: { width: number; height: number }): Po
 
 /**
  * Markups on one page after that sheet turns a quarter clockwise, so each stays on
- * the same spot of the drawing. Valves, blinds and joints turn with their pipe;
- * vents, drains and instruments stay upright, as they are drawn.
+ * the same spot of the drawing. Valves, blinds, joints and fittings turn with their
+ * pipe; vents, drains, instruments and tie-in bubbles stay upright, as they are drawn.
  */
 export function turnMarkups(markups: Markup[], page: number, size: { width: number; height: number }): Markup[] {
   if (!markups.some((m) => m.page === page)) return markups;
@@ -48,7 +48,7 @@ export function turnMarkups(markups: Markup[], page: number, size: { width: numb
     if (m.page !== page) return m;
     const next: Markup = { ...m, points: m.points.map((p) => turnPoint(p, size)) };
     if (isRotatable(m.type)) {
-      const r = ((m.rotation ?? 0) + 90) % 180;
+      const r = nextRotation(m.rotation, rotationPeriod(m));
       if (r) next.rotation = r;
       else delete next.rotation;
     }

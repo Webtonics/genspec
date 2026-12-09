@@ -21,6 +21,13 @@ describe('auto tag formats (CLAUDE.md)', () => {
     ['joint', 'J-001'],
     ['boundary', 'TL-1'],
     ['purgeRoute', 'PRG-1'],
+    ['callout', 'N1'],
+    ['newLine', 'NL-1'],
+    ['fitting', 'FT-1'],
+    ['dbb', 'DBB-1'],
+    ['tieIn', 'TI-01'],
+    ['offSheet', 'OS-1'],
+    ['removal', 'RM-1'],
   ] as [MarkupType, string][])('%s starts at %s', (type, first) => {
     expect(autoTag(type, 1)).toBe(first);
   });

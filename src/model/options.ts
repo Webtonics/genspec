@@ -1,4 +1,4 @@
-import type { JobStatus, MarkupType, Medium, TestCode, ValvePosition } from './types';
+import type { FittingKind, JobStatus, MarkupType, Medium, TestCode, TieInType, ValvePosition } from './types';
 
 // Display labels for every union member. Typed as Record so adding a member to a
 // union in types.ts is a compile error here until it gets a label.
@@ -40,6 +40,27 @@ export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
   purgeRoute: 'Purge route',
   joint: 'Flanged joint',
   callout: 'Note callout',
+  newLine: 'New pipe',
+  fitting: 'Fitting',
+  dbb: 'Double block and bleed',
+  tieIn: 'Tie-in point',
+  offSheet: 'Off-sheet connector',
+  removal: 'Removal',
+};
+
+export const FITTING_LABELS: Record<FittingKind, string> = {
+  reducer: 'Reducer',
+  reducingTee: 'Reducing tee',
+  cap: 'Cap',
+  crossing: 'Line crossing',
+  cut: 'Cut point',
+};
+
+export const TIE_IN_TYPE_LABELS: Record<TieInType, string> = {
+  'cold cut': 'Cold cut',
+  'hot tap': 'Hot tap',
+  flanged: 'Flanged',
+  welded: 'Welded',
 };
 
 const keys = <K extends string>(record: Record<K, unknown>) => Object.keys(record) as K[];
@@ -48,3 +69,5 @@ export const MEDIA = keys(MEDIUM_LABELS);
 export const TEST_CODES = keys(TEST_CODE_LABELS);
 export const VALVE_POSITIONS = keys(VALVE_POSITION_LABELS);
 export const MARKUP_TYPES = keys(MARKUP_TYPE_LABELS);
+export const FITTING_KINDS = keys(FITTING_LABELS);
+export const TIE_IN_TYPES = keys(TIE_IN_TYPE_LABELS);

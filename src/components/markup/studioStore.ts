@@ -1,7 +1,17 @@
 import { create } from 'zustand';
-import type { MarkupType, Point } from '@/model/types';
+import { isDesignChangeType } from '@/markup/ops';
+import type { FittingKind, MarkupType, Point } from '@/model/types';
 
 export type Tool = 'select' | 'pan' | MarkupType;
+
+/** The toolbar shows test pack tools or design change (redline) tools. Select, pan and notes are in both. */
+export type ToolSet = 'test' | 'change';
+
+/** The set a tool belongs to, or null for the tools both sets share. */
+export function toolSetOf(tool: Tool): ToolSet | null {
+  if (tool === 'select' || tool === 'pan' || tool === 'callout') return null;
+  return isDesignChangeType(tool) ? 'change' : 'test';
+}
 
 /** Viewport-relative position (px) to keep fixed while zooming. */
 export type ZoomAnchor = { x: number; y: number };
@@ -24,6 +34,9 @@ const isNarrow = () => typeof window !== 'undefined' && window.matchMedia?.(NARR
 
 type StudioState = {
   tool: Tool;
+  toolSet: ToolSet;
+  /** The fitting the Fitting tool places next. */
+  fittingKind: FittingKind;
   selectedId: string | null;
   hoverId: string | null;
   pageNumber: number;
@@ -31,7 +44,7 @@ type StudioState = {
   zoomAnchor: ZoomAnchor | null;
   /** Bumped to ask the viewer to fit the page. */
   fitNonce: number;
-  /** Points of a boundary or purge route being drawn. */
+  /** Points of a line, callout or removal box being drawn. */
   draft: Point[];
   /** Pointer position on the page, in points. */
   cursor: Point | null;
@@ -46,7 +59,11 @@ type StudioState = {
   sheetOpen: boolean;
   locate: LocateRequest | null;
 
+  /** Pick a tool. The toolbar switches to the tool's set, e.g. for a keyboard shortcut. */
   setTool: (tool: Tool) => void;
+  /** Show another tool set. A tool from the other set gives way to Select. */
+  setToolSet: (toolSet: ToolSet) => void;
+  setFittingKind: (kind: FittingKind) => void;
   select: (id: string | null) => void;
   setHover: (id: string | null) => void;
   setPage: (page: number) => void;
@@ -68,6 +85,8 @@ type StudioState = {
 
 const initial = {
   tool: 'select' as Tool,
+  toolSet: 'test' as ToolSet,
+  fittingKind: 'reducer' as FittingKind,
   selectedId: null,
   hoverId: null,
   pageNumber: 1,
@@ -90,7 +109,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
   // The floating legend would cover most of a phone screen, so it starts hidden there.
   showLegend: !isNarrow(),
 
-  setTool: (tool) => set({ tool, draft: [], sheetOpen: false }),
+  setTool: (tool) => set((s) => ({ tool, draft: [], sheetOpen: false, toolSet: toolSetOf(tool) ?? s.toolSet })),
+  setToolSet: (toolSet) =>
+    set((s) => {
+      const own = toolSetOf(s.tool);
+      return own && own !== toolSet ? { toolSet, tool: 'select', draft: [] } : { toolSet };
+    }),
+  setFittingKind: (fittingKind) => set({ fittingKind }),
   select: (selectedId) => set({ selectedId }),
   setHover: (hoverId) => set({ hoverId }),
   setPage: (pageNumber) => set({ pageNumber, selectedId: null, draft: [] }),

@@ -118,10 +118,11 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
     })),
 
     lineup: rowsFor('lineup', (m): RowExtras => {
-      if (m.type === 'valve') {
+      if (m.type === 'valve' || m.type === 'dbb') {
         // The test position is the valve's state on the drawing. Fill and drain start the same.
+        // A double block and bleed is one isolation: one row for both block valves.
         const test = m.valvePosition ?? 'closed';
-        return { defaults: { fill: test, drain: test }, derived: { item: 'Valve', test } };
+        return { defaults: { fill: test, drain: test }, derived: { item: m.type === 'dbb' ? 'DBB isolation' : 'Valve', test } };
       }
       const stages = STAGE_DEFAULTS[m.type] ?? { fill: 'closed', test: 'closed', drain: 'closed' };
       return { defaults: { ...stages }, derived: { item: ITEM_LABELS[m.type] ?? m.type } };

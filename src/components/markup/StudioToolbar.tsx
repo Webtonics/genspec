@@ -20,7 +20,7 @@ import { useCanRedo, useCanUndo } from '@/store/markupHistoryStore';
 import { stepHistory, turnSheet } from './actions';
 import { MarkupIcon } from './MarkupGlyph';
 import { NARROW_QUERY, useStudio } from './studioStore';
-import { TOOL_GROUPS, type ToolDef } from './tools';
+import { TOOL_SETS, type ToolDef, toolGroups } from './tools';
 
 const Divider = ({ className }: { className?: string }) => (
   <span className={cx('mx-1 h-8 w-px shrink-0 bg-line sm:mx-1.5', className)} aria-hidden />
@@ -88,9 +88,41 @@ function ActionButton({
   );
 }
 
+/** Switch between the test pack tools and the design change tools. */
+function ToolSetSwitch() {
+  const toolSet = useStudio((s) => s.toolSet);
+  const setToolSet = useStudio((s) => s.setToolSet);
+  return (
+    <div role="radiogroup" aria-label="Tool set" className="mr-1 flex shrink-0 flex-col gap-0.5 rounded-lg bg-surface-2 p-0.5 sm:mr-1.5" data-testid="tool-set">
+      {TOOL_SETS.map((s) => {
+        const active = toolSet === s.set;
+        return (
+          <button
+            key={s.set}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={`${s.label} tools`}
+            onClick={() => setToolSet(s.set)}
+            className={cx(
+              'h-5 cursor-pointer rounded-md px-2 text-[10px] leading-none font-semibold whitespace-nowrap transition-colors lg:h-5.5',
+              'focus-visible:outline-2 focus-visible:outline-primary',
+              active ? 'bg-surface text-primary shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink',
+            )}
+          >
+            <span className="2xl:hidden">{s.short}</span>
+            <span className="max-2xl:hidden">{s.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function StudioToolbar({ job }: { job: Job }) {
   const tool = useStudio((s) => s.tool);
   const setTool = useStudio((s) => s.setTool);
+  const toolSet = useStudio((s) => s.toolSet);
   const zoom = useStudio((s) => s.zoom);
   const zoomBy = useStudio((s) => s.zoomBy);
   const requestFit = useStudio((s) => s.requestFit);
@@ -114,7 +146,8 @@ export function StudioToolbar({ job }: { job: Job }) {
       aria-label="Markup tools"
     >
       <div className="flex h-13 items-center overflow-x-auto px-2 scrollbar-thin lg:h-auto lg:overflow-visible lg:px-0">
-        {TOOL_GROUPS.map((group, i) => (
+        <ToolSetSwitch />
+        {toolGroups(toolSet).map((group, i) => (
           <Fragment key={group[0].tool}>
             {i > 0 && <Divider />}
             <div className="flex gap-0.5">

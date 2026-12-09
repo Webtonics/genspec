@@ -69,6 +69,20 @@ describe('turning markups with their sheet', () => {
     expect(turned[2]).not.toHaveProperty('rotation');
   });
 
+  it('turns fittings and off-sheet connectors with a direction through all four quarters', () => {
+    const directed: Markup[] = [
+      m('OS-1', 'offSheet', 1, 10, 10, { rotation: 270 }),
+      m('FT-1', 'fitting', 1, 10, 10, { fitting: 'reducer', rotation: 90 }),
+      m('FT-2', 'fitting', 1, 10, 10, { fitting: 'cut', rotation: 90 }),
+      m('TI-01', 'tieIn', 1, 10, 10),
+    ];
+    const [os, reducer, cut, tieIn] = turnMarkups(directed, 1, A3_PORTRAIT);
+    expect(os).not.toHaveProperty('rotation');
+    expect(reducer.rotation).toBe(180);
+    expect(cut).not.toHaveProperty('rotation');
+    expect(tieIn).not.toHaveProperty('rotation');
+  });
+
   it('leaves other pages alone, and returns the same array when the page has none', () => {
     expect(turned[3]).toBe(markups[3]);
     expect(turnMarkups(markups, 3, A3_PORTRAIT)).toBe(markups);

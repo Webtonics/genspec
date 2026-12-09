@@ -1,37 +1,21 @@
 /**
- * Markup symbol geometry shared by the on-screen overlay and the PDF export, so
- * a markup prints exactly where and how it appears in the Markup studio.
- * All values are PDF points around the symbol's anchor point.
+ * Markup extents shared by the on-screen overlay and the PDF export: hit areas,
+ * selection and revision clouds. Symbol shapes themselves live in ./shapes.
  */
-import type { Markup, ValvePosition } from '@/model/types';
+import type { Markup, Point } from '@/model/types';
 import { calloutBounds } from './callout';
 import { bounds } from './geometry';
-import { type SymbolType, isPolylineType } from './ops';
+import { isPolylineType, isSymbolType } from './ops';
+import { fmtSize, rotatedBox } from './shapes';
 
-/** Symbol extent around its anchor: [x, y, width, height]. Used for hit areas, selection and revision clouds. */
-export const SYMBOL_BOX: Record<SymbolType, [number, number, number, number]> = {
-  blind: [-6.5, -17, 13, 23],
-  vent: [-7, -18, 14, 21],
-  drain: [-7.5, -3, 15, 22],
-  fill: [-19, -19, 21.5, 21.5],
-  gauge: [-11, -29.5, 22, 31.5],
-  recorder: [-11, -29.5, 22, 31.5],
-  valve: [-11.5, -8, 23, 16],
-  joint: [-5.5, -9.5, 11, 19],
-};
-
-/** Symbol box after rotation (0 or 90 degrees) and scaling, still relative to the anchor. */
-export function rotatedBox(type: SymbolType, rotation = 0, scale = 1): [number, number, number, number] {
-  const [bx, by, bw, bh] = SYMBOL_BOX[type];
-  const [x, y, w, h] = [bx * scale, by * scale, bw * scale, bh * scale];
-  return rotation % 180 !== 0 ? [-(y + h), x, h, w] : [x, y, w, h];
-}
+export { fmtSize, isClosed, positionAbbrev, rotatedBox, splitInstrumentTag, symbolBox } from './shapes';
 
 /** Extent of a markup in drawing points, e.g. for clouding it. scale is the drawing's symbol size. */
 export function markupBounds(m: Markup, scale = 1) {
-  if (isPolylineType(m.type)) return bounds(m.points);
+  if (isPolylineType(m.type) || m.type === 'removal') return bounds(m.points);
   if (m.type === 'callout') return calloutBounds(m.points, m.text, scale);
-  const [x, y, w, h] = rotatedBox(m.type, m.rotation, scale);
+  if (!isSymbolType(m.type)) return bounds(m.points);
+  const [x, y, w, h] = rotatedBox(m.type, m.rotation, scale, m.fitting);
   const p = m.points[0];
   return { minX: p.x + x, minY: p.y + y, maxX: p.x + x + w, maxY: p.y + y + h };
 }
@@ -47,43 +31,39 @@ export function revisionCloudCorners(m: Markup, pad = 9, scale = 1) {
   ];
 }
 
-export type LabelPlacement = { x: number; y: number; anchor: 'start' | 'middle' | 'end' };
+/** Removal box: the two corners the engineer clicked, in either order. */
+export function removalBox(points: Point[]) {
+  const b = bounds(points.slice(0, 2));
+  return { x: b.minX, y: b.minY, width: b.maxX - b.minX, height: b.maxY - b.minY };
+}
 
-/** Where the tag sits for each symbol, kept upright whatever the rotation. Instruments carry it in the bubble. */
-export function labelPlacement(type: SymbolType, rotation = 0): LabelPlacement | null {
-  const vertical = rotation % 180 !== 0;
-  switch (type) {
-    case 'blind':
-      return vertical ? { x: 2, y: 14, anchor: 'start' } : { x: 8, y: -7, anchor: 'start' };
-    case 'vent':
-      return { x: 6, y: -12, anchor: 'start' };
-    case 'drain':
-      return { x: 7, y: 16, anchor: 'start' };
-    case 'fill':
-      return { x: -14, y: -21, anchor: 'middle' };
-    case 'valve':
-      return vertical ? { x: 10, y: -2, anchor: 'start' } : { x: 0, y: -10.5, anchor: 'middle' };
-    case 'joint':
-      return vertical ? { x: 10, y: -4, anchor: 'start' } : { x: 6, y: -7, anchor: 'start' };
-    case 'gauge':
-    case 'recorder':
-      return null;
+/**
+ * Hatching across a removal box: 45 degree strokes `spacing` apart, clipped to the box,
+ * so what is removed is struck through and still readable underneath.
+ */
+export function removalHatch(points: Point[], spacing = 7): [Point, Point][] {
+  const { x, y, width, height } = removalBox(points);
+  const [minX, minY, maxX, maxY] = [x, y, x + width, y + height];
+  const out: [Point, Point][] = [];
+  if (width < 1 || height < 1) return out;
+  // Strokes run "/": along x + y = c.
+  for (let c = minX + minY + spacing / 2; c < maxX + maxY; c += spacing) {
+    const x1 = Math.max(minX, c - maxY);
+    const x2 = Math.min(maxX, c - minY);
+    if (x2 - x1 < 0.5) continue;
+    out.push([
+      { x: x1, y: c - x1 },
+      { x: x2, y: c - x2 },
+    ]);
   }
+  return out;
 }
 
-/** Where the valve position (CLOSED, OPEN, LC, LO) sits under the tag. */
-export function positionPlacement(rotation = 0): LabelPlacement {
-  return rotation % 180 !== 0 ? { x: 10, y: 6.5, anchor: 'start' } : { x: 0, y: 16, anchor: 'middle' };
+/** New pipe label: size and line number, 16" SW-4808-05. A tag that already carries the size is left alone. */
+export function newLineLabel(m: Pick<Markup, 'tag' | 'size'>): string {
+  const size = fmtSize(m.size);
+  return size && !m.tag.includes('"') ? `${size} ${m.tag}` : m.tag;
 }
 
-/** PI-101 gives ["PI", "101"] for the bubble. */
-export function splitInstrumentTag(tag: string): [string, string] {
-  const i = tag.indexOf('-');
-  return i < 0 ? [tag, ''] : [tag.slice(0, i), tag.slice(i + 1)];
-}
-
-export const isClosed = (p?: ValvePosition) => p === 'closed' || p === 'locked closed';
-
-export function positionAbbrev(p?: ValvePosition): string {
-  return p === 'locked closed' ? 'LC' : p === 'locked open' ? 'LO' : p === 'open' ? 'OPEN' : 'CLOSED';
-}
+/** Label over a removal box. */
+export const removalLabel = (m: Pick<Markup, 'tag'>) => `${m.tag} REMOVE`;

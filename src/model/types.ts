@@ -93,7 +93,20 @@ export type MarkupType =
   | 'valve'
   | 'purgeRoute'
   | 'joint'
-  | 'callout';
+  | 'callout'
+  // Design change (redline) markups
+  | 'newLine'
+  | 'fitting'
+  | 'dbb'
+  | 'tieIn'
+  | 'offSheet'
+  | 'removal';
+
+/** Fittings and line marks placed with the Fitting tool. Flange pairs use the Joint tool. */
+export type FittingKind = 'reducer' | 'reducingTee' | 'cap' | 'crossing' | 'cut';
+
+/** How a tie-in connects to the existing line. */
+export type TieInType = 'cold cut' | 'hot tap' | 'flanged' | 'welded';
 
 export type ValvePosition = 'open' | 'closed' | 'locked closed' | 'locked open';
 
@@ -110,22 +123,36 @@ export type Markup = {
   /** 1-based page number in the drawing. */
   page: number;
   /**
-   * Symbols use one point; boundary and purgeRoute are polylines. A callout has two:
-   * the arrow tip, then the top-left corner of its text box.
+   * Symbols use one point; boundary, purgeRoute and newLine are polylines. A callout has
+   * two: the arrow tip, then the top-left corner of its text box. A removal has two
+   * opposite corners of its box.
    */
   points: Point[];
   /** Auto-numbered per type: B1.., V1.., D1.., F1, PI-101.., PR-101.., MV-1.., J-001.., N1.. */
   tag: string;
-  /** Callout only: the note printed on the drawing. */
+  /** Callout: the note printed on the drawing. Off-sheet connector: the drawing or sheet it continues on. */
   text?: string;
+  /** Nominal size in inches as typed (16, 1-1/2): new pipe, fittings, double block and bleed, tie-in. */
+  size?: string;
+  /** Second size in inches: reducer small end, tee branch, or the bleed of a double block and bleed. */
+  size2?: string;
+  /** Fitting only: which fitting or line mark. */
+  fitting?: FittingKind;
+  /** Tie-in only: how it connects to the existing line. */
+  tieInType?: TieInType;
   /** Callout only: yellow box, for an item that needs attention. */
   highlight?: boolean;
+  /** Valve, or double block and bleed (both block valves). */
   valvePosition?: ValvePosition;
   sectionId?: string;
   notes?: string;
   /** The tag was typed by the engineer or read from the drawing, so renumbering leaves it alone. */
   tagLocked?: boolean;
-  /** Symbol rotation in degrees (0 or 90) for valves, blinds and joints on vertical lines. */
+  /**
+   * Symbol rotation in degrees, clockwise. 0 or 90 for symbols that look the same either way
+   * along the pipe (valves, blinds, joints); 0, 90, 180 or 270 for ones with a direction
+   * (reducer, tee, cap, off-sheet connector).
+   */
   rotation?: number;
   /** Placed by "Mark up for me" from the AI drawing register, not yet accepted by an engineer. */
   aiDraft?: boolean;

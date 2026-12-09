@@ -1,6 +1,6 @@
 import type { Markup, MarkupType } from '@/model/types';
 
-/** Auto tag formats per type, from CLAUDE.md: B1, V1, D1, F1, PI-101, PR-101, MV-1, J-001. */
+/** Auto tag formats per type, from CLAUDE.md: B1, V1, D1, F1, PI-101, PR-101, MV-1, J-001. Design change items follow. */
 const FORMATS: Record<MarkupType, (n: number) => string> = {
   boundary: (n) => `TL-${n}`,
   purgeRoute: (n) => `PRG-${n}`,
@@ -13,6 +13,12 @@ const FORMATS: Record<MarkupType, (n: number) => string> = {
   valve: (n) => `MV-${n}`,
   joint: (n) => `J-${String(n).padStart(3, '0')}`,
   callout: (n) => `N${n}`,
+  newLine: (n) => `NL-${n}`,
+  fitting: (n) => `FT-${n}`,
+  dbb: (n) => `DBB-${n}`,
+  tieIn: (n) => `TI-${String(n).padStart(2, '0')}`,
+  offSheet: (n) => `OS-${n}`,
+  removal: (n) => `RM-${n}`,
 };
 
 export function autoTag(type: MarkupType, n: number): string {

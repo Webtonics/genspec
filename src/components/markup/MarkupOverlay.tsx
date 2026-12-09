@@ -19,14 +19,14 @@ import {
   updateMarkup,
 } from '@/markup/ops';
 import { symbolScale } from '@/markup/sheet';
-import { markupBounds, revisionCloudCorners, rotatedBox } from '@/markup/symbols';
+import { markupBounds, removalBox, revisionCloudCorners, rotatedBox } from '@/markup/symbols';
 import { previewTag } from '@/markup/tags';
 import { currentRevisionComments } from '@/model/revision';
 import type { Job, Markup, Point } from '@/model/types';
 import type { PageSize } from '@/pdf/usePdf';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
 import { drawingTagForValve, finishDraft, placeSymbol } from './actions';
-import { CalloutGlyph, MarkupGlyph, PurgeRouteGlyph, SymbolGlyph } from './MarkupGlyph';
+import { CalloutGlyph, MarkupGlyph, NewLineGlyph, PurgeRouteGlyph, RemovalGlyph, SymbolGlyph } from './MarkupGlyph';
 import { useStudio } from './studioStore';
 
 type Drag = { kind: 'move' | 'vertex'; id: string; index: number; origin: Point; delta: Point; moved: boolean };
@@ -43,14 +43,14 @@ type TouchGesture =
 /** Screen pixels a finger may wander and still count as a tap. */
 const TAP_SLOP = 8;
 
-/** A symbol's box after rotation and scaling, or a callout's text box, in absolute page points. */
+/** A symbol's box after rotation and scaling, a callout's text box or a removal box, in absolute page points. */
 function absoluteBox(m: Markup, pad: number, scale: number) {
-  if (m.type === 'callout') {
-    const { box } = calloutLayout(m.points, m.text, scale);
+  if (m.type === 'callout' || m.type === 'removal') {
+    const box = m.type === 'callout' ? calloutLayout(m.points, m.text, scale).box : removalBox(m.points);
     return { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad };
   }
   if (!isSymbolType(m.type)) return { x: 0, y: 0, width: 0, height: 0 };
-  const [bx, by, bw, bh] = rotatedBox(m.type, m.rotation, scale);
+  const [bx, by, bw, bh] = rotatedBox(m.type, m.rotation, scale, m.fitting);
   const p = m.points[0];
   return { x: p.x + bx - pad, y: p.y + by - pad, width: bw + 2 * pad, height: bh + 2 * pad };
 }
@@ -102,6 +102,7 @@ export function MarkupOverlay({
   const cursor = useStudio((s) => s.cursor);
   const spaceHeld = useStudio((s) => s.spaceHeld);
   const pageNumber = useStudio((s) => s.pageNumber);
+  const fittingKind = useStudio((s) => s.fittingKind);
   const commit = useMarkupHistory((s) => s.commit);
 
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -152,7 +153,7 @@ export function MarkupOverlay({
     else if (isDraftType(tool)) {
       const draft = [...studio.draft, p];
       studio.setDraft(draft);
-      // A callout is done at its second click: the arrow tip, then where the note goes.
+      // A callout (arrow tip, then the note) and a removal box (two corners) are done at the second click.
       if (draftPointsToFinish(tool) === draft.length) finishDraft(job.id);
     } else if (isSymbolType(tool)) placeSymbol(job.id, tool, p, texts);
   };
@@ -317,6 +318,7 @@ export function MarkupOverlay({
   // ---------------------------------------------------------------- rendering
 
   const cursorStyle = panning ? 'grabbing' : panMode ? 'grab' : placingSymbol || drawingLine ? 'crosshair' : 'default';
+  const removals = pageMarkups.filter((m) => m.type === 'removal');
   const lines = pageMarkups.filter((m) => isPolylineType(m.type));
   const symbols = pageMarkups.filter((m) => isSymbolType(m.type));
   const callouts = pageMarkups.filter((m) => m.type === 'callout');
@@ -333,7 +335,7 @@ export function MarkupOverlay({
     const leader = isCallout ? calloutLayout(m.points, m.text, scale).leader : null;
     const outline = isLine ? polylinePath(m.points, closed) : leader ? polylinePath(leader) : '';
     const box = isLine ? null : absoluteBox(m, 3, scale);
-    const handles = isLine || isCallout;
+    const handles = isLine || isCallout || m.type === 'removal';
 
     return (
       <g
@@ -382,7 +384,7 @@ export function MarkupOverlay({
           <path d={outline} fill="none" stroke="transparent" strokeWidth={Math.max((coarse ? 24 : 12) * px, 4)} pointerEvents="stroke" />
         )}
 
-        {/* Vertex handles for reshaping a selected line, or moving a callout's arrow tip and box apart */}
+        {/* Vertex handles: reshape a line, move a callout's arrow tip and box apart, or resize a removal box */}
         {handles &&
           selected &&
           tool === 'select' &&
@@ -408,14 +410,15 @@ export function MarkupOverlay({
   let ghost: ReactNode = null;
   if (placingSymbol && cursor && !drag && isSymbolType(tool)) {
     const tag = (tool === 'valve' && drawingTagForValve(job, cursor, texts)) || previewTag(job.markups, tool);
+    const spec = { type: tool, tag, valvePosition: 'closed' as const, ...(tool === 'fitting' ? { fitting: fittingKind } : {}) };
     ghost = (
       <g opacity={0.5} pointerEvents="none">
-        <SymbolGlyph type={tool} tag={tag} valvePosition="closed" point={cursor} scale={scale} />
+        <SymbolGlyph spec={spec} point={cursor} scale={scale} />
       </g>
     );
   }
 
-  // Boundary, purge route or callout being drawn, following the pointer.
+  // Line, callout or removal box being drawn, following the pointer.
   let draftLayer: ReactNode = null;
   if (isDraftType(tool) && draft.length > 0) {
     const pts = cursor && !panMode ? [...draft, cursor] : draft;
@@ -424,6 +427,14 @@ export function MarkupOverlay({
         {tool === 'callout' ? (
           <g opacity={0.75}>
             <CalloutGlyph points={pts} scale={scale} />
+          </g>
+        ) : tool === 'removal' ? (
+          <g opacity={0.8}>
+            <RemovalGlyph points={pts} scale={scale} />
+          </g>
+        ) : tool === 'newLine' ? (
+          <g opacity={0.8}>
+            <NewLineGlyph points={pts} scale={scale} />
           </g>
         ) : tool === 'boundary' ? (
           <>
@@ -471,6 +482,7 @@ export function MarkupOverlay({
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
     >
       <rect width={size.width} height={size.height} fill="transparent" />
+      {removals.map(renderMarkup)}
       {lines.map(renderMarkup)}
       {symbols.map(renderMarkup)}
       {callouts.map(renderMarkup)}

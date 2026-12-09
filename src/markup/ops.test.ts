@@ -5,9 +5,15 @@ import { cloudPath, dedupePoints, pointAlong, signedArea } from './geometry';
 import {
   createMarkup,
   deleteMarkup,
+  draftPointsToFinish,
+  isDesignChangeType,
+  isDraftType,
   isPolylineType,
+  isRotatable,
+  isSymbolType,
   moveVertex,
   nextRotation,
+  rotationPeriod,
   toggleValvePosition,
   translateMarkup,
   updateMarkup,
@@ -95,7 +101,49 @@ describe('valves and rotation', () => {
   it('knows which types are polylines', () => {
     expect(isPolylineType('boundary')).toBe(true);
     expect(isPolylineType('purgeRoute')).toBe(true);
+    expect(isPolylineType('newLine')).toBe(true);
     expect(isPolylineType('valve')).toBe(false);
+  });
+
+  it('turns symbols with a direction through all four quarters', () => {
+    expect(rotationPeriod({ type: 'valve' })).toBe(180);
+    expect(rotationPeriod({ type: 'offSheet' })).toBe(360);
+    expect(rotationPeriod({ type: 'fitting' })).toBe(360); // a reducer, by default
+    expect(rotationPeriod({ type: 'fitting', fitting: 'cut' })).toBe(180);
+    expect(nextRotation(180, 360)).toBe(270);
+    expect(nextRotation(270, 360)).toBe(0);
+  });
+});
+
+describe('design change markups', () => {
+  it('draws new pipe and removal boxes click by click, and places the rest as symbols', () => {
+    expect(isDraftType('newLine')).toBe(true);
+    expect(draftPointsToFinish('newLine')).toBeNull();
+    expect(draftPointsToFinish('removal')).toBe(2);
+    expect(draftPointsToFinish('callout')).toBe(2);
+    for (const t of ['fitting', 'dbb', 'tieIn', 'offSheet']) expect(isSymbolType(t)).toBe(true);
+    expect(isRotatable('dbb')).toBe(true);
+    expect(isRotatable('tieIn')).toBe(false);
+    expect(isDesignChangeType('removal')).toBe(true);
+    expect(isDesignChangeType('blind')).toBe(false);
+  });
+
+  it('starts a fitting as a reducer and a double block and bleed closed', () => {
+    expect(createMarkup([], { type: 'fitting', page: 1, points: [{ x: 1, y: 1 }] }).markup.fitting).toBe('reducer');
+    expect(createMarkup([], { type: 'fitting', page: 1, points: [{ x: 1, y: 1 }], fitting: 'cap' }).markup.fitting).toBe('cap');
+    const { markup } = createMarkup([], { type: 'dbb', page: 1, points: [{ x: 1, y: 1 }] });
+    expect(markup.valvePosition).toBe('closed');
+    expect(markup.tag).toBe('DBB-1');
+  });
+
+  it('drops blank sizes and a zero rotation', () => {
+    const { markups, markup } = createMarkup([], { type: 'newLine', page: 1, points: [{ x: 1, y: 1 }, { x: 50, y: 1 }] });
+    const sized = updateMarkup(markups, markup.id, { size: '16', size2: '12', rotation: 90 });
+    expect(sized[0]).toMatchObject({ size: '16', size2: '12', rotation: 90 });
+    const cleared = updateMarkup(sized, markup.id, { size: ' ', size2: '', rotation: 0 });
+    expect(cleared[0]).not.toHaveProperty('size');
+    expect(cleared[0]).not.toHaveProperty('size2');
+    expect(cleared[0]).not.toHaveProperty('rotation');
   });
 });
 

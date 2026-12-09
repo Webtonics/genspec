@@ -1,5 +1,6 @@
 import { MARKUP_TYPE_LABELS } from '@/model/options';
-import type { Tool } from './studioStore';
+import type { MarkupType } from '@/model/types';
+import type { Tool, ToolSet } from './studioStore';
 
 export type ToolDef = {
   tool: Tool;
@@ -22,18 +23,31 @@ const def = (tool: Tool, short: string, key: string, hint: string, touchHint?: s
   touchHint: touchHint ?? hint.replace(/\bClick/g, 'Tap').replace(/\bclick/g, 'tap'),
 });
 
-/** Toolbar groups, in order. Keys are single-letter shortcuts. */
-export const TOOL_GROUPS: ToolDef[][] = [
-  [
-    def(
-      'select',
-      'Select',
-      'V',
-      'Click a markup to select it, drag to move it. Delete removes it.',
-      'Tap a markup to select it, drag it to move it. Drag the drawing to pan, pinch to zoom.',
-    ),
-    def('pan', 'Pan', 'H', 'Drag to pan. Hold Space to pan with any tool. Ctrl and scroll to zoom.', 'Drag to pan, pinch to zoom.'),
-  ],
+/** Select and pan, first in both tool sets. */
+const NAVIGATE: ToolDef[] = [
+  def(
+    'select',
+    'Select',
+    'V',
+    'Click a markup to select it, drag to move it. Delete removes it.',
+    'Tap a markup to select it, drag it to move it. Drag the drawing to pan, pinch to zoom.',
+  ),
+  def('pan', 'Pan', 'H', 'Drag to pan. Hold Space to pan with any tool. Ctrl and scroll to zoom.', 'Drag to pan, pinch to zoom.'),
+];
+
+/** Notes, last in both tool sets. */
+const ANNOTATE: ToolDef[] = [
+  def(
+    'callout',
+    'Note',
+    'N',
+    'Click the item the note is about, then click where the note goes. Type it in the panel.',
+    'Tap the item the note is about, then tap where the note goes. Type it in the panel.',
+  ),
+];
+
+/** Test pack tools: limits, isolations, vents and drains, instruments. */
+const TEST_GROUPS: ToolDef[][] = [
   [
     def(
       'boundary',
@@ -67,18 +81,54 @@ export const TOOL_GROUPS: ToolDef[][] = [
     def('gauge', 'Gauge', 'G', 'Click where a temporary pressure gauge connects.'),
     def('recorder', 'Recorder', 'C', 'Click where a temporary pressure recorder connects.'),
   ],
+];
+
+/** Design change (redline) tools: new and removed pipe, fittings, isolations, connections. */
+const CHANGE_GROUPS: ToolDef[][] = [
   [
     def(
-      'callout',
-      'Note',
-      'N',
-      'Click the item the note is about, then click where the note goes. Type it in the panel.',
-      'Tap the item the note is about, then tap where the note goes. Type it in the panel.',
+      'newLine',
+      'New pipe',
+      'A',
+      'Click along the new pipe to add points. Double-click or Enter to finish, Esc to cancel. Set its size and line number in the panel.',
+      'Tap along the new pipe, then tap Finish. Set its size and line number in the panel.',
     ),
+    def(
+      'removal',
+      'Remove',
+      'S',
+      'Click two opposite corners around what is removed. It is hatched over, so it stays readable.',
+    ),
+  ],
+  [
+    def('fitting', 'Fitting', 'T', 'Choose the fitting in the bar over the drawing, then click on the line to place it. R turns it.'),
+    def('dbb', 'DBB', 'K', 'Click on the line to place a double block and bleed: two block valves with a bleed between, as one isolation.'),
+  ],
+  [
+    def('tieIn', 'Tie-in', 'I', 'Click the point where the new work connects to the existing line.'),
+    def('offSheet', 'Off-sheet', 'O', 'Click where a line leaves the sheet, then type the drawing it continues on in the panel.'),
   ],
 ];
 
-export const TOOLS: ToolDef[] = TOOL_GROUPS.flat();
+export type ToolSetDef = { set: ToolSet; label: string; short: string; groups: ToolDef[][] };
+
+export const TOOL_SETS: ToolSetDef[] = [
+  { set: 'test', label: 'Test pack', short: 'Test', groups: TEST_GROUPS },
+  { set: 'change', label: 'Design change', short: 'Change', groups: CHANGE_GROUPS },
+];
+
+/** Toolbar groups for a tool set, in order: select and pan, the set's tools, notes. */
+export const toolGroups = (set: ToolSet): ToolDef[][] => [NAVIGATE, ...(TOOL_SETS.find((s) => s.set === set)?.groups ?? []), ANNOTATE];
+
+/** Every tool, in toolbar order. Keys are single-letter shortcuts and work whichever set is shown. */
+export const TOOLS: ToolDef[] = [...NAVIGATE, ...TEST_GROUPS.flat(), ...CHANGE_GROUPS.flat(), ...ANNOTATE];
+
+/** Markup types of a tool set, in toolbar order, with notes. */
+export const setMarkupTypes = (set: ToolSet) =>
+  toolGroups(set)
+    .flat()
+    .map((t) => t.tool)
+    .filter((t): t is MarkupType => t !== 'select' && t !== 'pan');
 
 export const TOOL_BY_KEY: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key, t.tool]));
 

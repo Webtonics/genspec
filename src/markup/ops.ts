@@ -3,24 +3,46 @@
  * renumbered, so the studio can commit it to the job and to undo history.
  */
 import { uid } from '@/model/factory';
-import type { Markup, MarkupType, Point, ValvePosition } from '@/model/types';
+import type { FittingKind, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
 import { bounds, roundPoint } from './geometry';
 import { retag } from './tags';
 
-export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute'>;
-/** Markups drawn from points clicked one after another: polylines and callouts. */
-export type DraftType = PolylineType | 'callout';
+export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute' | 'newLine'>;
+/** Markups drawn from points clicked one after another: polylines, callouts and removal boxes. */
+export type DraftType = PolylineType | 'callout' | 'removal';
 export type SymbolType = Exclude<MarkupType, DraftType>;
 
-export const isPolylineType = (type: string): type is PolylineType => type === 'boundary' || type === 'purgeRoute';
-export const isDraftType = (type: string): type is DraftType => isPolylineType(type) || type === 'callout';
+export const isPolylineType = (type: string): type is PolylineType =>
+  type === 'boundary' || type === 'purgeRoute' || type === 'newLine';
+export const isDraftType = (type: string): type is DraftType => isPolylineType(type) || type === 'callout' || type === 'removal';
 export const isSymbolType = (type: string): type is SymbolType => !isDraftType(type) && type !== 'select' && type !== 'pan';
 
-/** A callout is finished by its second click (arrow tip, then text box); polylines take as many as the engineer wants. */
-export const draftPointsToFinish = (type: DraftType): number | null => (type === 'callout' ? 2 : null);
+/**
+ * Clicks that finish a draft by themselves: a callout (arrow tip, then text box) and a
+ * removal box (two corners). Polylines take as many as the engineer wants.
+ */
+export const draftPointsToFinish = (type: DraftType): number | null => (type === 'callout' || type === 'removal' ? 2 : null);
 
-/** Symbols that sit across a pipe and need turning on vertical lines. */
-export const isRotatable = (type: MarkupType) => type === 'valve' || type === 'blind' || type === 'joint';
+/** Design change (redline) markups. They describe the drawing, not a test section. */
+export const DESIGN_CHANGE_TYPES: readonly MarkupType[] = ['newLine', 'fitting', 'dbb', 'tieIn', 'offSheet', 'removal'];
+export const isDesignChangeType = (type: MarkupType) => DESIGN_CHANGE_TYPES.includes(type);
+
+/** Symbols that sit on a pipe and turn with it on vertical lines. */
+const ROTATABLE: readonly MarkupType[] = ['valve', 'blind', 'joint', 'fitting', 'dbb', 'offSheet'];
+export const isRotatable = (type: MarkupType) => ROTATABLE.includes(type);
+
+/** Fittings with a direction: big end and small end, branch side, closed end. */
+const DIRECTED_FITTINGS: readonly FittingKind[] = ['reducer', 'reducingTee', 'cap'];
+
+/**
+ * Turns before a symbol looks the same again: 180 degrees for symmetric ones (a valve
+ * reads the same both ways), 360 for ones with a direction, which take all four quarters.
+ */
+export function rotationPeriod(m: Pick<Markup, 'type' | 'fitting'>): 180 | 360 {
+  if (m.type === 'offSheet') return 360;
+  if (m.type === 'fitting') return DIRECTED_FITTINGS.includes(m.fitting ?? 'reducer') ? 360 : 180;
+  return 180;
+}
 
 /** Valves placed for a test boundary isolate it, so they start closed. */
 export const DEFAULT_VALVE_POSITION: ValvePosition = 'closed';
@@ -35,6 +57,8 @@ export type NewMarkup = {
   valvePosition?: ValvePosition;
   /** Callout note. */
   text?: string;
+  /** Fitting kind, for the Fitting tool. */
+  fitting?: FittingKind;
 };
 
 export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Markup[]; markup: Markup } {
@@ -47,7 +71,8 @@ export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Mar
     tag: tag ?? '',
     ...(tag ? { tagLocked: true } : {}),
     ...(init.sectionId ? { sectionId: init.sectionId } : {}),
-    ...(init.type === 'valve' ? { valvePosition: init.valvePosition ?? DEFAULT_VALVE_POSITION } : {}),
+    ...(init.type === 'valve' || init.type === 'dbb' ? { valvePosition: init.valvePosition ?? DEFAULT_VALVE_POSITION } : {}),
+    ...(init.type === 'fitting' ? { fitting: init.fitting ?? 'reducer' } : {}),
     ...(init.text?.trim() ? { text: init.text } : {}),
   };
   const next = retag([...markups, markup]);
@@ -75,6 +100,9 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('notes' in patch && !patch.notes?.trim()) delete updated.notes;
     if ('text' in patch && !patch.text?.trim()) delete updated.text;
     if ('highlight' in patch && !patch.highlight) delete updated.highlight;
+    if ('size' in patch && !patch.size?.trim()) delete updated.size;
+    if ('size2' in patch && !patch.size2?.trim()) delete updated.size2;
+    if ('rotation' in patch && !patch.rotation) delete updated.rotation;
     return updated;
   });
   return retag(next);
@@ -115,8 +143,9 @@ export function toggleValvePosition(position: ValvePosition | undefined): ValveP
   return position === 'open' || position === 'locked open' ? 'closed' : 'open';
 }
 
-export function nextRotation(rotation: number | undefined): number {
-  return ((rotation ?? 0) + 90) % 180;
+/** A quarter turn clockwise, wrapping at the symbol's period (see rotationPeriod). */
+export function nextRotation(rotation: number | undefined, period: 180 | 360 = 180): number {
+  return ((rotation ?? 0) + 90) % period;
 }
 
 /** Markups grouped by type, in placement order. */

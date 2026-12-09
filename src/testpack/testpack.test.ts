@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createMarkup } from '@/markup/ops';
+import { createMarkup, updateMarkup } from '@/markup/ops';
 import { turnMarkups, withPageTurn } from '@/markup/sheet';
 import { makeDemoJobs } from '@/model/seed';
 import type { Job, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
@@ -193,6 +193,44 @@ describe('a sheet turned upright, with small symbols and note callouts', () => {
     expect(texts[1]).toContain('DBB with 1" drain');
     expect(texts[1]).not.toContain('Type the note');
     expect(texts[1]).toContain('MV-101');
+  });
+});
+
+describe('a design change redline', () => {
+  let texts: string[];
+
+  beforeAll(async () => {
+    const base = markedUpJob();
+    let markups = base.markups;
+    const add = (init: Parameters<typeof createMarkup>[1]) => {
+      const r = createMarkup(markups, init);
+      markups = r.markups;
+      return r.markup;
+    };
+    const pipe = add({ type: 'newLine', page: 1, points: [{ x: 600, y: 360 }, { x: 600, y: 250 }, { x: 760, y: 250 }] });
+    markups = updateMarkup(markups, pipe.id, { tag: '12"-EXP-002' });
+    const tee = add({ type: 'fitting', page: 1, points: [{ x: 600, y: 360 }], fitting: 'reducingTee' });
+    markups = updateMarkup(markups, tee.id, { size: '12', size2: '8' });
+    const dbb = add({ type: 'dbb', page: 1, points: [{ x: 680, y: 250 }] });
+    markups = updateMarkup(markups, dbb.id, { size: '8', size2: '1' });
+    add({ type: 'tieIn', page: 1, points: [{ x: 600, y: 360 }] });
+    const os = add({ type: 'offSheet', page: 1, points: [{ x: 790, y: 250 }] });
+    markups = updateMarkup(markups, os.id, { text: 'DEC-EXP-PID-2002' });
+    add({ type: 'removal', page: 1, points: [{ x: 700, y: 330 }, { x: 760, y: 390 }] });
+    const pack = await build({ ...base, markups });
+    texts = await pageTexts(pack.bytes);
+  });
+
+  it('prints every redline item over the drawing with its sizes and references', () => {
+    const drawing = texts[1];
+    for (const text of ['12"-EXP-002', '12" x 8"', '8" DBB-1', '1" bleed', 'TI', '01', 'DEC-EXP-PID-2002', 'RM-1 REMOVE']) {
+      expect(drawing).toContain(text);
+    }
+    expect(drawing).toContain('Double block and bleed (1)');
+  });
+
+  it('lists the double block and bleed as one isolation in the valve line-up', () => {
+    expect(texts[6]).toMatch(/DBB-1.*DBB isolation.*Closed/);
   });
 });
 

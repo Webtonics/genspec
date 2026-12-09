@@ -9,9 +9,12 @@ import {
   type SymbolType,
   createMarkup,
   deleteMarkup,
+  draftPointsToFinish,
+  isDesignChangeType,
   isDraftType,
   isRotatable,
   nextRotation,
+  rotationPeriod,
   updateMarkup,
 } from '@/markup/ops';
 import { pageTurn, turnMarkups, withPageTurn } from '@/markup/sheet';
@@ -49,16 +52,19 @@ export function placeSymbol(jobId: string, type: SymbolType, point: Point, texts
     type,
     page: studio.pageNumber,
     points: [point],
-    sectionId: sectionForNewMarkups(job, studio.newSectionId),
+    // Design change items describe the drawing, not a test section.
+    sectionId: isDesignChangeType(type) ? undefined : sectionForNewMarkups(job, studio.newSectionId),
     tag: type === 'valve' ? drawingTagForValve(job, point, texts) : undefined,
+    ...(type === 'fitting' ? { fitting: studio.fittingKind } : {}),
   });
   commit(jobId, markups);
   studio.select(markup.id);
 }
 
 /**
- * Finish the boundary, purge route or callout being drawn. Needs at least two
- * distinct points. A new callout opens its properties, ready to type the note.
+ * Finish the line, callout or removal box being drawn. Needs at least two distinct
+ * points. A new callout or new pipe opens its properties, ready to type the note or
+ * the size and line number.
  */
 export function finishDraft(jobId: string) {
   const studio = useStudio.getState();
@@ -66,17 +72,18 @@ export function finishDraft(jobId: string) {
   const points = dedupePoints(studio.draft, 4 / studio.zoom);
   studio.setDraft([]);
   if (!job || !isDraftType(studio.tool) || points.length < 2) return;
-  const callout = studio.tool === 'callout';
+  const type = studio.tool;
+  const fixed = draftPointsToFinish(type);
   const { markups, markup } = createMarkup(job.markups, {
-    type: studio.tool,
+    type,
     page: studio.pageNumber,
-    points: callout ? points.slice(0, 2) : points,
-    // A note is about the drawing, not a test section.
-    sectionId: callout ? undefined : sectionForNewMarkups(job, studio.newSectionId),
+    points: fixed ? points.slice(0, fixed) : points,
+    // Notes and design change items are about the drawing, not a test section.
+    sectionId: type === 'callout' || isDesignChangeType(type) ? undefined : sectionForNewMarkups(job, studio.newSectionId),
   });
   commit(jobId, markups);
   studio.select(markup.id);
-  if (callout) {
+  if (type === 'callout' || type === 'newLine') {
     studio.setPanel('properties');
     if (window.matchMedia?.(NARROW_QUERY).matches) studio.setSheetOpen(true);
   }
@@ -138,7 +145,7 @@ export function rotateSelected(jobId: string) {
   const id = useStudio.getState().selectedId;
   const markup = job?.markups.find((m) => m.id === id);
   if (!job || !markup || !isRotatable(markup.type)) return;
-  commit(jobId, updateMarkup(job.markups, markup.id, { rotation: nextRotation(markup.rotation) }));
+  commit(jobId, updateMarkup(job.markups, markup.id, { rotation: nextRotation(markup.rotation, rotationPeriod(markup)) }));
 }
 
 export function clearAllMarkups(jobId: string) {

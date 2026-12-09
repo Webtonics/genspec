@@ -116,13 +116,14 @@ export const LIST_DEFS: ListDef[] = [
     title: 'Valve line-up',
     sheetName: 'Valve line-up',
     fileSlug: 'Valve-line-up',
-    description: 'Position of every valve, vent, drain and fill point for each stage. Test positions of valves are the ones on the drawing.',
-    types: ['valve', 'fill', 'vent', 'drain'],
+    description:
+      'Position of every valve, double block and bleed, vent, drain and fill point for each stage. Test positions of valves are the ones on the drawing.',
+    types: ['valve', 'dbb', 'fill', 'vent', 'drain'],
     empty: 'No valves, vents, drains or fill points marked up yet.',
     columns: [
       no,
       tag('Tag'),
-      readonly('item', 'Item', 11),
+      readonly('item', 'Item', 14),
       section,
       select('fill', 'Fill', 15, POSITION_OPTIONS),
       select('test', 'Test', 15, POSITION_OPTIONS),

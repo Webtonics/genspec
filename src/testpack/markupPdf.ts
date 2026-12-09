@@ -1,7 +1,7 @@
 /**
  * Draws the markup layer onto a PDF page on top of the embedded client drawing.
  * Shapes, sizes and label positions mirror the Markup studio overlay (shared
- * geometry in src/markup/symbols.ts), in engineering colours.
+ * shapes in src/markup/shapes.ts), in engineering colours.
  */
 import {
   type Color,
@@ -17,74 +17,12 @@ import {
 import { calloutLayout } from '@/markup/callout';
 import { cloudPath, polylinePath, pointAlong } from '@/markup/geometry';
 import { type SymbolType, isSymbolType } from '@/markup/ops';
-import {
-  isClosed,
-  labelPlacement,
-  positionAbbrev,
-  positionPlacement,
-  revisionCloudCorners,
-  splitInstrumentTag,
-} from '@/markup/symbols';
-import type { Markup, Point, ValvePosition } from '@/model/types';
+import { type Ink, type Prim, symbolPrims, symbolTexts } from '@/markup/shapes';
+import { newLineLabel, removalBox, removalHatch, removalLabel, revisionCloudCorners } from '@/markup/symbols';
+import type { Markup, Point } from '@/model/types';
 import { COLORS, type Canvas } from './pdfKit';
 
-type Ink = 'markup' | 'instrument' | 'white';
-type Prim =
-  | { k: 'line'; a: Point; b: Point; w: number; ink: Ink }
-  | { k: 'circle'; c: Point; r: number; fill?: Ink; stroke?: Ink; w?: number }
-  | { k: 'poly'; pts: Point[]; closed: boolean; fill?: Ink; stroke?: Ink; w?: number };
-
-const INK: Record<Ink, Color> = { markup: COLORS.markup, instrument: COLORS.instrument, white: COLORS.white };
-const P = (x: number, y: number): Point => ({ x, y });
-
-/** The symbol as primitives around (0, 0), before rotation. Mirrors SymbolShape in MarkupGlyph.tsx. */
-function shape(type: SymbolType, valve?: ValvePosition): Prim[] {
-  switch (type) {
-    case 'blind':
-      return [
-        { k: 'line', a: P(0, 0), b: P(0, -11), w: 1.6, ink: 'markup' },
-        { k: 'circle', c: P(0, -11), r: 4.2, fill: 'white', stroke: 'markup', w: 1.6 },
-        { k: 'circle', c: P(0, 0), r: 4.6, fill: 'markup' },
-      ];
-    case 'vent':
-      return [
-        { k: 'circle', c: P(0, 0), r: 2, fill: 'markup' },
-        { k: 'line', a: P(0, 0), b: P(0, -15), w: 1.6, ink: 'markup' },
-        { k: 'poly', pts: [P(-5, -9.5), P(0, -16), P(5, -9.5)], closed: false, stroke: 'markup', w: 1.6 },
-      ];
-    case 'drain':
-      return [
-        { k: 'circle', c: P(0, 0), r: 2, fill: 'markup' },
-        { k: 'line', a: P(0, 0), b: P(0, 10), w: 1.6, ink: 'markup' },
-        { k: 'poly', pts: [P(-6, 10), P(6, 10), P(0, 17.5)], closed: true, fill: 'white', stroke: 'markup', w: 1.5 },
-      ];
-    case 'fill':
-      return [
-        { k: 'circle', c: P(-14, -14), r: 3.6, fill: 'white', stroke: 'markup', w: 1.5 },
-        { k: 'line', a: P(-11.4, -11.4), b: P(-4, -4), w: 1.6, ink: 'markup' },
-        { k: 'poly', pts: [P(0, 0), P(-7, -2.6), P(-2.6, -7)], closed: true, fill: 'markup' },
-      ];
-    case 'gauge':
-    case 'recorder':
-      return [
-        { k: 'line', a: P(0, 0), b: P(0, -9), w: 1.2, ink: 'instrument' },
-        { k: 'circle', c: P(0, -18.5), r: 9.5, fill: 'white', stroke: 'instrument', w: 1.4 },
-        ...(type === 'recorder' ? [{ k: 'line' as const, a: P(-5.5, -9.6), b: P(5.5, -9.6), w: 1.2, ink: 'instrument' as const }] : []),
-      ];
-    case 'valve': {
-      const fill: Ink = isClosed(valve) ? 'markup' : 'white';
-      return [
-        { k: 'poly', pts: [P(-10, -6.5), P(-10, 6.5), P(0, 0)], closed: true, fill, stroke: 'markup', w: 1.5 },
-        { k: 'poly', pts: [P(10, -6.5), P(10, 6.5), P(0, 0)], closed: true, fill, stroke: 'markup', w: 1.5 },
-      ];
-    }
-    case 'joint':
-      return [
-        { k: 'line', a: P(-2.6, -8), b: P(-2.6, 8), w: 2.2, ink: 'markup' },
-        { k: 'line', a: P(2.6, -8), b: P(2.6, 8), w: 2.2, ink: 'markup' },
-      ];
-  }
-}
+const INK: Record<Ink, Color> = { markup: COLORS.markup, instrument: COLORS.instrument, sheet: COLORS.white };
 
 /**
  * Text with a white halo so it reads over the drawing's linework: one pass drawn
@@ -129,22 +67,14 @@ function drawPrims(cv: Canvas, prims: Prim[], at: Point, rotation: number, scale
   }
 }
 
+/** A symbol with its texts: shape scaled and rotated, texts scaled and kept upright. */
 function drawSymbol(cv: Canvas, m: Markup & { type: SymbolType }, at: Point, scale = 1) {
-  const type = m.type;
-  const rotation = m.rotation ?? 0;
-  drawPrims(cv, shape(type, m.valvePosition), at, rotation, scale);
-
-  const s = scale;
-  if (type === 'gauge' || type === 'recorder') {
-    const [letters, number] = splitInstrumentTag(m.tag);
-    cv.text(letters, at.x, at.y + (number ? -19.8 : -16.2) * s, { size: (number ? 6.6 : 7) * s, font: 'bold', color: COLORS.instrument, align: 'center' });
-    if (number) cv.text(number, at.x, at.y - 12.6 * s, { size: 5.6 * s, font: 'bold', color: COLORS.instrument, align: 'center' });
-  }
-  const label = labelPlacement(type, rotation);
-  if (label && m.tag) haloText(cv, m.tag, at.x + label.x * s, at.y + label.y * s, 7 * s, COLORS.markup, label.anchor);
-  if (type === 'valve') {
-    const pos = positionPlacement(rotation);
-    haloText(cv, positionAbbrev(m.valvePosition), at.x + pos.x * s, at.y + pos.y * s, 5.6 * s, COLORS.markup, pos.anchor);
+  drawPrims(cv, symbolPrims(m), at, m.rotation ?? 0, scale);
+  for (const t of symbolTexts(m)) {
+    const x = at.x + t.x * scale;
+    const y = at.y + t.y * scale;
+    if (t.halo) haloText(cv, t.text, x, y, t.size * scale, INK[t.ink], t.anchor);
+    else cv.text(t.text, x, y, { size: t.size * scale, font: 'bold', color: INK[t.ink], align: t.anchor === 'middle' ? 'center' : t.anchor === 'end' ? 'right' : 'left' });
   }
 }
 
@@ -194,16 +124,44 @@ function drawPurgeRoute(cv: Canvas, m: Markup, origin: Point, scale = 1) {
   haloText(cv, m.tag, origin.x + mid.x, origin.y + mid.y - 9 * scale, 7.5 * scale, COLORS.markup, 'middle');
 }
 
+/** New pipe: solid heavy line with its size and line number. */
+function drawNewLine(cv: Canvas, m: Markup, origin: Point, scale = 1) {
+  if (m.points.length < 2) return;
+  cv.path(polylinePath(m.points), origin.x, origin.y, { stroke: COLORS.markup, width: 2.6, round: true });
+  const mid = pointAlong(m.points, 0.5).point;
+  haloText(cv, newLineLabel(m), origin.x + mid.x, origin.y + mid.y - 6 * scale, 7.5 * scale, COLORS.markup, 'middle');
+}
+
+/** Removal: dashed box struck through with hatching, the drawing still readable underneath. */
+function drawRemoval(cv: Canvas, m: Markup, origin: Point, scale = 1) {
+  if (m.points.length < 2) return;
+  const box = removalBox(m.points);
+  cv.rect(origin.x + box.x, origin.y + box.y, box.width, box.height, {
+    fill: COLORS.markup,
+    opacity: 0.05,
+    stroke: COLORS.markup,
+    strokeOpacity: 1,
+    width: 1.2,
+    dash: [5, 3],
+  });
+  for (const [a, b] of removalHatch(m.points)) {
+    cv.line(origin.x + a.x, origin.y + a.y, origin.x + b.x, origin.y + b.y, { color: COLORS.markup, width: 0.9, opacity: 0.7 });
+  }
+  haloText(cv, removalLabel(m), origin.x + box.x, origin.y + box.y - 3 * scale, 7 * scale, COLORS.markup);
+}
+
 const isSymbolMarkup = (m: Markup): m is Markup & { type: SymbolType } => isSymbolType(m.type);
 
 /**
  * Draw markups whose page coordinates (points from the drawing's top-left) are
- * placed at `origin` on the canvas. Lines go under symbols and callouts on top,
- * as in the studio. scale is the drawing's symbol size.
+ * placed at `origin` on the canvas. Removal boxes go at the bottom, then lines, then
+ * symbols, with callouts on top, as in the studio. scale is the drawing's symbol size.
  */
 export function drawMarkups(cv: Canvas, markups: Markup[], origin: Point, sectionNames: Map<string, string>, scale = 1) {
+  for (const m of markups) if (m.type === 'removal') drawRemoval(cv, m, origin, scale);
   for (const m of markups) {
-    if (m.type === 'boundary') drawBoundary(cv, m, origin, m.sectionId ? sectionNames.get(m.sectionId) : undefined, scale);
+    if (m.type === 'newLine') drawNewLine(cv, m, origin, scale);
+    else if (m.type === 'boundary') drawBoundary(cv, m, origin, m.sectionId ? sectionNames.get(m.sectionId) : undefined, scale);
     else if (m.type === 'purgeRoute') drawPurgeRoute(cv, m, origin, scale);
   }
   for (const m of markups.filter(isSymbolMarkup)) drawSymbol(cv, m, { x: origin.x + m.points[0].x, y: origin.y + m.points[0].y }, scale);
