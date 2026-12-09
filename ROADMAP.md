@@ -40,8 +40,9 @@ The engineer's second reference is a tie-in redline, not a test pack: three as-b
 - [x] **Double block and bleed as one item.** Two block valves with the bleed between, the valve and bleed sizes printed, one row in the valve line-up. The bleed shows open while the blocks are closed.
 - [x] **Tie-in points.** TI-01, TI-02... in a hexagon bubble on a short leader, with size and type (cold cut, hot tap, flanged, welded).
 - [x] **Removals shown, not hidden.** A hatched box over what is removed, so the original stays readable underneath (the reference blanks it out with white boxes).
-- [ ] **New construction marker.** Their drawings flag a newly constructed line with a red dot on it, rather than redrawing the line. Offer the same dot, so an existing line can be marked as new where redrawing it would hide the original.
-- [ ] **Lists from the redline.** Tie-in register (line, size, type, the isolation it needs, the drawing it is on), new line list, new valve list, isolation list for the tie-in work, and a rough material take-off (pipe by size, fittings, valves, flanges, gaskets, bolt sets) counted from the markups by deterministic code.
+- [x] **New construction marker.** A red dot on two short bars, as their drawings flag a newly constructed line, so an existing line can be marked as new without redrawing it over the original. It joins the new line list.
+- [x] **Lists from the redline.** Tie-in register (size, type, existing and new line, isolation, sheet, status), new line list, and a rough material take-off (pipe, fittings, double block and bleeds) counted from the markups by deterministic code. They sit in their own "Design change" group on the Lists page, export to Excel, and join the test pack only when the drawing has a redline.
+- [ ] **More redline lists.** New valve list and an isolation list for the tie-in work. Flanges, gaskets and bolt sets in the take-off once the pipe class sheets are in.
 - [ ] **Cross-sheet checks.** An off-sheet connector names the other sheet and line, and GenSpec flags a connector with no matching end.
 - [ ] **Revision clouds per revision.** Each change carries its revision letter and triangle, with a list of changes per revision.
 - [ ] **Redline feeds the test pack.** New lines become test sections with their size and length, and tie-in welds become joints in the joint register.
