@@ -51,7 +51,11 @@ export function RegisterPanel({ job }: { job: Job }) {
   }, [page]);
 
   return (
-    <aside className="flex w-96 shrink-0 flex-col border-l border-line bg-surface" aria-label="Drawing register" data-testid="register-panel">
+    <aside
+      className="flex min-h-0 flex-1 flex-col bg-surface md:w-80 md:flex-none md:border-l md:border-line lg:w-96"
+      aria-label="Drawing register"
+      data-testid="register-panel"
+    >
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
         <ScanText size={16} className="text-ink" />
         <h2 className="text-sm font-semibold text-ink">Drawing register</h2>

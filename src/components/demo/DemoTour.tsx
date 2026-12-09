@@ -82,7 +82,7 @@ export function DemoTour() {
         role="dialog"
         aria-label="Guided demo"
         data-testid="tour-card"
-        className="fixed right-6 bottom-6 z-50 w-[390px] rounded-xl bg-surface p-5 shadow-2xl ring-1 ring-line"
+        className="fixed inset-x-3 bottom-3 z-50 max-h-[70dvh] overflow-y-auto rounded-xl bg-surface p-4 shadow-2xl ring-1 ring-line sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[390px] sm:p-5"
       >
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary uppercase">

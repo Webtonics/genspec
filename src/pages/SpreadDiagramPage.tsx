@@ -95,7 +95,7 @@ export function SpreadDiagramPage() {
         <aside className="space-y-4">
           <Card className="p-4">
             <div className="mb-3 text-[11px] font-semibold tracking-wider text-muted uppercase">Template</div>
-            <div className="space-y-2" role="radiogroup" aria-label="Spread template">
+            <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1" role="radiogroup" aria-label="Spread template">
               {TEMPLATE_KEYS.map((key) => {
                 const t = TEMPLATES[key];
                 const active = params.template === key;
@@ -256,7 +256,7 @@ export function SpreadDiagramPage() {
         </aside>
 
         <Card className="min-w-0 overflow-hidden" data-tour="spread-diagram">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-ink">{spec.title}</div>
               <div className="font-mono text-xs text-muted">

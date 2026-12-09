@@ -8,6 +8,9 @@ type UiState = {
   mode: DisplayMode;
   setMode: (mode: DisplayMode) => void;
   toggleMode: () => void;
+  /** Sidebar drawer on narrow screens (not persisted). */
+  navOpen: boolean;
+  setNavOpen: (open: boolean) => void;
 };
 
 export const useUiStore = create<UiState>()(
@@ -16,6 +19,8 @@ export const useUiStore = create<UiState>()(
       mode: 'engineering',
       setMode: (mode) => set({ mode }),
       toggleMode: () => set((s) => ({ mode: s.mode === 'engineering' ? 'scada' : 'engineering' })),
+      navOpen: false,
+      setNavOpen: (navOpen) => set({ navOpen }),
     }),
     {
       name: 'genspec-ui',

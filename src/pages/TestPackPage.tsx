@@ -94,7 +94,7 @@ export function TestPackPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="min-w-0 overflow-hidden">
           {!generated ? (
-            <div className="px-8 py-14 text-center">
+            <div className="px-5 py-10 text-center sm:px-8 sm:py-14">
               <span className="mx-auto grid size-12 place-items-center rounded-xl bg-surface-2 text-muted ring-1 ring-line">
                 <FileStack size={22} />
               </span>
@@ -117,7 +117,7 @@ export function TestPackPage() {
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
                     <span className="truncate font-mono text-sm font-semibold text-ink" data-testid="pack-docno">
@@ -129,7 +129,7 @@ export function TestPackPage() {
                     {generated.pack.fileName} · {generated.pack.pageCount} pages
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {outdated && (
                     <Button size="sm" onClick={() => generate(false)} disabled={busy}>
                       <RefreshCw size={14} className={busy ? 'animate-spin' : undefined} />
@@ -146,7 +146,7 @@ export function TestPackPage() {
                   </Button>
                 </div>
               </div>
-              <div className="grid gap-x-6 gap-y-1 border-b border-line px-5 py-3 text-xs sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-x-6 gap-y-1 border-b border-line px-4 py-3 text-xs sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
                 {generated.pack.parts.map((p, i) => (
                   <div key={p.title} className="flex justify-between gap-3 py-0.5">
                     <span className="truncate text-ink">
@@ -158,7 +158,7 @@ export function TestPackPage() {
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-4 bg-surface-2 p-5 md:grid-cols-3 2xl:grid-cols-4" data-testid="pack-pages">
+              <div className="grid grid-cols-2 gap-3 bg-surface-2 p-4 sm:gap-4 sm:p-5 md:grid-cols-3 2xl:grid-cols-4" data-testid="pack-pages">
                 {generated.thumbs.map((src, i) => (
                   <figure key={i} className="min-w-0">
                     <img src={src} alt={`Page ${i + 1}`} className="w-full rounded-sm bg-white shadow-md ring-1 ring-black/10" />

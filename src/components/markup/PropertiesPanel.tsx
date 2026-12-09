@@ -242,8 +242,8 @@ function MarkupList({ job }: { job: Job }) {
   return (
     <div className="p-4">
       <p className="rounded-lg bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-muted">
-        Pick a tool and click on the drawing. Select a markup to edit its tag, section and notes. The lists and test pack
-        update as you go.
+        Pick a tool and place it on the drawing. Select a markup to edit its tag, section and notes. The lists and test
+        pack update as you go.
       </p>
 
       {job.markups.length === 0 ? (
@@ -332,7 +332,7 @@ export function PropertiesPanel({ job }: { job: Job }) {
   const selectedId = useStudio((s) => s.selectedId);
   const selected = job.markups.find((m) => m.id === selectedId);
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface" aria-label="Markup properties">
+    <aside className="flex min-h-0 flex-1 flex-col bg-surface md:w-80 md:flex-none md:border-l md:border-line" aria-label="Markup properties">
       <NewMarkupSection job={job} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {selected ? <MarkupProperties key={selected.id} job={job} markup={selected} /> : <MarkupList job={job} />}

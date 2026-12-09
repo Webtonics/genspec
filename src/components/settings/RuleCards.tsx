@@ -11,7 +11,7 @@ import { RuleStatus } from '../ui/RuleStatus';
 /** Label and help on the left, input and status on the right. */
 function RuleRow({ label, help, input, status }: { label: string; help: ReactNode; input: ReactNode; status: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-2 border-b border-line px-5 py-4 last:border-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid gap-x-6 gap-y-2 border-b border-line px-4 py-4 last:border-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5">
       <div className="min-w-0">
         <div className="text-sm font-medium text-ink">{label}</div>
         <div className="mt-0.5 text-xs leading-relaxed text-muted">{help}</div>
@@ -57,7 +57,7 @@ export function TestCodeRulesCard() {
               return (
                 <tr key={code} className="border-b border-line align-top last:border-0">
                   <td className="py-3 pr-4 pl-5">
-                    <div className="font-medium text-ink">{code}</div>
+                    <div className="font-medium whitespace-nowrap text-ink">{code}</div>
                     {scope && <div className="text-xs text-muted">{scope}</div>}
                   </td>
                   <td className="px-4 py-3">
@@ -240,7 +240,7 @@ export function PumpPresetsCard() {
               />
             }
             input={
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span className="text-xs tabular-nums text-muted">
                   = {fmtNumber(usGpmToM3PerHour(pump.ratedUsGpm), 1)} m³/h
                 </span>

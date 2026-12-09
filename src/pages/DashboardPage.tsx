@@ -20,9 +20,9 @@ const totalLengthKm = (jobs: Job[]) =>
 
 function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-5 py-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm sm:px-5 sm:py-4">
       <div className="text-xs font-medium text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
+      <div className="mt-1 truncate text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
     </div>
   );
@@ -43,7 +43,7 @@ function JobCard({ job, flag, onDelete }: { job: Job; flag: Flag | null; onDelet
       data-tour={job.id === DEMO_JOB_IDS.hydrotest ? 'demo-job' : undefined}
       className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition hover:border-line-strong hover:shadow-md"
     >
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4">
+      <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
           <div className="font-mono text-xs text-muted">
             {job.jobNo} · Rev {job.revision}
@@ -67,7 +67,7 @@ function JobCard({ job, flag, onDelete }: { job: Job; flag: Flag | null; onDelet
         <Metric label="Drawing" value={job.drawing ? `${job.drawing.pageCount} pg` : 'None'} />
       </dl>
 
-      <div className="flex items-center justify-between gap-3 px-5 pt-3 text-xs text-muted">
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 text-xs text-muted sm:px-5">
         <span className="truncate">
           {job.status === 'APPROVED' && job.approvedBy
             ? `Approved by ${job.approvedBy}${job.approvedAt ? ` on ${fmtDate(job.approvedAt)}` : ''}`
@@ -80,7 +80,7 @@ function JobCard({ job, flag, onDelete }: { job: Job; flag: Flag | null; onDelet
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 px-5 pt-3 pb-4">
+      <div className="mt-auto flex flex-wrap items-center gap-2 px-4 pt-3 pb-4 sm:px-5">
         <Link to={jobPath(job.id, 'markup')} className={buttonClass('primary', 'sm')}>
           <PenTool size={14} />
           Markup studio
@@ -143,7 +143,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Jobs" value={jobs.length} />
         <Stat label="For review" value={forReview} hint="Awaiting engineer approval" />
         <Stat label="Approved" value={jobs.length - forReview} />
@@ -154,7 +154,7 @@ export function DashboardPage() {
         <div className="rounded-xl border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
           <h2 className="text-base font-semibold text-ink">No jobs yet</h2>
           <p className="mt-1 text-sm text-muted">Create a job, or restore the two demo jobs.</p>
-          <div className="mt-5 flex justify-center gap-2">
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button variant="primary" onClick={newJob}>
               <Plus size={16} />
               New job
@@ -166,7 +166,7 @@ export function DashboardPage() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
             <JobCard key={job.id} job={job} flag={flags.get(job.id) ?? null} onDelete={() => confirmDelete(job)} />
           ))}

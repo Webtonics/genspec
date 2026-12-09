@@ -1,25 +1,31 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Menu } from 'lucide-react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { cx } from '@/lib/cx';
 import { DASHBOARD_NAV, SETTINGS_NAV, getJobPage, jobPath } from '@/navigation';
 import { useJob, useJobStore } from '@/store/jobStore';
+import { useUiStore } from '@/store/uiStore';
 import { ModeToggle } from './ModeToggle';
 
-function Crumb({ to, children }: { to?: string; children: string }) {
+function Crumb({ to, children, className }: { to?: string; children: string; className?: string }) {
   return to ? (
-    <Link to={to} className="truncate text-muted transition-colors hover:text-ink">
+    <Link to={to} className={cx('truncate text-muted transition-colors hover:text-ink', className)}>
       {children}
     </Link>
   ) : (
-    <span className="truncate font-medium text-ink">{children}</span>
+    <span className={cx('truncate font-medium text-ink', className)}>{children}</span>
   );
 }
 
-const Sep = () => <ChevronRight size={14} className="shrink-0 text-line-strong" aria-hidden />;
+const Sep = ({ className }: { className?: string }) => (
+  <ChevronRight size={14} className={cx('shrink-0 text-line-strong', className)} aria-hidden />
+);
 
 export function Header() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const jobs = useJobStore((s) => s.jobs);
+  const navOpen = useUiStore((s) => s.navOpen);
+  const setNavOpen = useUiStore((s) => s.setNavOpen);
 
   // The header sits above the job routes, so read the job id from the URL directly.
   const jobMatch = matchPath('/jobs/:jobId/:page', pathname);
@@ -27,14 +33,29 @@ export function Header() {
   const jobPage = getJobPage(jobMatch?.params.page);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-surface px-6">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-6">
+      <button
+        type="button"
+        onClick={() => setNavOpen(true)}
+        aria-label="Open menu"
+        aria-expanded={navOpen}
+        aria-controls="main-nav"
+        className="-ml-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-ink hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary lg:hidden"
+      >
+        <Menu size={20} />
+      </button>
+
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
         {job && jobPage ? (
           <>
-            <Crumb to="/">Jobs</Crumb>
-            <Sep />
-            <Crumb to={jobPath(job.id, 'setup')}>{job.jobNo}</Crumb>
-            <Sep />
+            <Crumb to="/" className="max-sm:hidden">
+              Jobs
+            </Crumb>
+            <Sep className="max-sm:hidden" />
+            <Crumb to={jobPath(job.id, 'setup')} className="max-sm:hidden">
+              {job.jobNo}
+            </Crumb>
+            <Sep className="max-sm:hidden" />
             <Crumb>{jobPage.label}</Crumb>
           </>
         ) : pathname.startsWith(SETTINGS_NAV.path) ? (
@@ -44,14 +65,15 @@ export function Header() {
         )}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         {job && jobPage && jobs.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-muted">
+          <label className="flex min-w-0 items-center gap-2 text-xs text-muted">
             <span className="hidden lg:inline">Job</span>
             <select
               value={job.id}
               onChange={(e) => navigate(jobPath(e.target.value, jobPage.key))}
-              className="h-8 max-w-64 cursor-pointer truncate rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label="Switch job"
+              className="h-8 w-28 cursor-pointer truncate rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary sm:w-auto sm:max-w-64"
             >
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>

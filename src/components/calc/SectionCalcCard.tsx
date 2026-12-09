@@ -38,7 +38,7 @@ export function SectionCalcCard({ section, calc, isWater }: { section: TestSecti
   return (
     <Card className="scroll-mt-6 overflow-hidden">
       <div id={sectionAnchor(section.id)} className="scroll-mt-6" />
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="font-mono text-base font-semibold text-ink">{section.name}</h2>
           <span className="text-sm text-muted">
@@ -49,11 +49,11 @@ export function SectionCalcCard({ section, calc, isWater }: { section: TestSecti
       </header>
 
       {calc.flag && (
-        <p className={cx('border-l-4 px-5 py-3 text-sm font-medium', FLAG_BANNER[calc.flag.flag])}>{calc.flag.message}</p>
+        <p className={cx('border-l-4 px-4 py-3 text-sm font-medium sm:px-5', FLAG_BANNER[calc.flag.flag])}>{calc.flag.message}</p>
       )}
 
       {calc.issues.length > 0 && (
-        <div className="border-b border-line bg-surface-2 px-5 py-3 text-sm">
+        <div className="border-b border-line bg-surface-2 px-4 py-3 text-sm sm:px-5">
           <div className="flex items-center gap-2 font-medium text-ink">
             <CircleAlert size={15} className="text-amber-600" />
             Some results could not be calculated
@@ -66,7 +66,7 @@ export function SectionCalcCard({ section, calc, isWater }: { section: TestSecti
         </div>
       )}
 
-      <div className="grid gap-6 p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
+      <div className="grid gap-6 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
         <div className="min-w-0 space-y-5">
           {calc.groups.map((group) => (
             <WorkingPanel key={group.key} group={group} />

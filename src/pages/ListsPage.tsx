@@ -61,7 +61,7 @@ export function ListsPage() {
       />
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-      <div role="tablist" aria-label="Lists" data-tour="list-tabs" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="Lists" data-tour="list-tabs" className="mb-4 flex gap-1 overflow-x-auto border-b border-line scrollbar-thin">
         {LIST_DEFS.map((d) => {
           const selected = d.key === active;
           const count = lists[d.key].length;
@@ -97,10 +97,10 @@ export function ListsPage() {
         <ListTable job={job} def={def} rows={lists[active]} />
       </Card>
 
-      <p className="mt-3 flex flex-wrap items-center gap-x-1 text-xs leading-relaxed text-muted">
-        Rows come straight from the markups, so they follow the drawing. Columns marked
-        <Link2 size={12} className="text-primary" aria-hidden />
-        edit the markup itself. Grey values are defaults that follow the job until changed.
+      <p className="mt-3 text-xs leading-relaxed text-muted">
+        Rows come straight from the markups, so they follow the drawing. Columns marked{' '}
+        <Link2 size={12} className="inline-block align-[-2px] text-primary" aria-label="with the link icon" /> edit the markup
+        itself. Grey values are defaults that follow the job until changed.
       </p>
     </Page>
   );

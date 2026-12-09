@@ -16,7 +16,7 @@ import { RuleStatus } from '../ui/RuleStatus';
 
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 bg-surface px-5 py-4">
+    <div className="min-w-0 bg-surface px-4 py-4 sm:px-5">
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</div>
       {children}
     </div>

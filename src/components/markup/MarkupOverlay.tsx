@@ -3,6 +3,7 @@
  * markups are stored and drawn in points and stay put at any zoom.
  */
 import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
+import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import type { DrawingText } from '@/markup/drawingText';
 import { bounds, clampPoint, cloudPath, polylinePath } from '@/markup/geometry';
 import { type SymbolType, isPolylineType, shiftPoints, moveVertex, toggleValvePosition, translateMarkup, updateMarkup } from '@/markup/ops';
@@ -18,6 +19,17 @@ import { useStudio } from './studioStore';
 
 type Drag = { kind: 'move' | 'vertex'; id: string; index: number; origin: Point; delta: Point; moved: boolean };
 type Pan = { x: number; y: number; left: number; top: number };
+
+/**
+ * Touch on the drawing (not on a markup). One finger is a tap until it moves past
+ * TAP_SLOP, then it pans; a tap does what a click does. Two fingers pinch to zoom.
+ */
+type TouchGesture =
+  | { kind: 'tap'; id: number; x: number; y: number; left: number; top: number; moved: boolean }
+  | { kind: 'pinch'; dist: number; zoom: number };
+
+/** Screen pixels a finger may wander and still count as a tap. */
+const TAP_SLOP = 8;
 
 /** Symbol box after rotation, in absolute page points. */
 function absoluteBox(m: Markup, pad: number) {
@@ -80,8 +92,14 @@ export function MarkupOverlay({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [panning, setPanning] = useState(false);
   const panRef = useRef<Pan | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<TouchGesture | null>(null);
+  const coarse = useCoarsePointer();
 
   const px = 1 / zoom; // one screen pixel, in points
+  /** Extra hit margin around symbols for fingers, in points. */
+  const hitPad = coarse ? Math.max(3, 10 * px) : 3;
+  const handle = (coarse ? 9 : 4) * px;
   const panMode = tool === 'pan' || spaceHeld;
   const placingSymbol = !panMode && tool !== 'select' && !isPolylineType(tool);
   const drawingLine = !panMode && isPolylineType(tool);
@@ -111,8 +129,43 @@ export function MarkupOverlay({
 
   // ---------------------------------------------------------------- pointer handling
 
-  const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+  /** A click (or a tap) on the drawing itself, away from any markup. */
+  const actAt = (p: Point) => {
     const studio = useStudio.getState();
+    if (tool === 'select') studio.select(null);
+    else if (isPolylineType(tool)) studio.setDraft([...studio.draft, p]);
+    else if (tool !== 'pan') placeSymbol(job.id, tool, p, texts);
+  };
+
+  const pinchMetrics = () => {
+    const [a, b] = [...touches.current.values()];
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  };
+
+  /** Track every finger before markups see it, so a second finger can turn anything into a pinch. */
+  const onPointerDownCapture = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) {
+      touches.current.clear();
+      gesture.current = null;
+    }
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size < 2) return;
+    e.stopPropagation();
+    if (touches.current.size > 2) return;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    setDrag(null);
+    gesture.current = { kind: 'pinch', dist: Math.max(pinchMetrics().dist, 1), zoom: useStudio.getState().zoom };
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch') {
+      const el = scrollRef.current;
+      if (!el || touches.current.size !== 1) return;
+      svgRef.current?.setPointerCapture(e.pointerId);
+      gesture.current = { kind: 'tap', id: e.pointerId, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && panMode)) {
       const el = scrollRef.current;
       if (!el) return;
@@ -123,10 +176,7 @@ export function MarkupOverlay({
       return;
     }
     if (e.button !== 0) return;
-    const p = toPoint(e);
-    if (tool === 'select') studio.select(null);
-    else if (isPolylineType(tool)) studio.setDraft([...studio.draft, p]);
-    else if (tool !== 'pan') placeSymbol(job.id, tool, p, texts);
+    actAt(toPoint(e));
   };
 
   const onMarkupPointerDown = (e: ReactPointerEvent, m: Markup) => {
@@ -151,6 +201,32 @@ export function MarkupOverlay({
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch') {
+      if (!touches.current.has(e.pointerId)) return;
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const g = gesture.current;
+      const el = scrollRef.current;
+      if (g?.kind === 'pinch') {
+        if (el && touches.current.size >= 2) {
+          const { dist, mid } = pinchMetrics();
+          const rect = el.getBoundingClientRect();
+          useStudio.getState().zoomTo(g.zoom * (dist / g.dist), { x: mid.x - rect.left, y: mid.y - rect.top });
+        }
+        return;
+      }
+      if (g?.kind === 'tap') {
+        if (g.id !== e.pointerId || !el) return;
+        const dx = e.clientX - g.x;
+        const dy = e.clientY - g.y;
+        if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) g.moved = true;
+        if (g.moved) {
+          el.scrollLeft = g.left - dx;
+          el.scrollTop = g.top - dy;
+        }
+        return;
+      }
+      // Otherwise the finger is dragging a markup or a vertex: handled below.
+    }
     const pan = panRef.current;
     if (pan && scrollRef.current) {
       scrollRef.current.scrollLeft = pan.left - (e.clientX - pan.x);
@@ -158,7 +234,8 @@ export function MarkupOverlay({
       return;
     }
     const p = toPoint(e);
-    useStudio.getState().setCursor(p);
+    // No hover on touch: the ghost symbol would only trail the finger.
+    if (e.pointerType !== 'touch') useStudio.getState().setCursor(p);
     if (drag) {
       const delta = { x: p.x - drag.origin.x, y: p.y - drag.origin.y };
       setDrag({ ...drag, delta, moved: drag.moved || Math.hypot(delta.x, delta.y) > 3 * px });
@@ -167,6 +244,28 @@ export function MarkupOverlay({
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (svgRef.current?.hasPointerCapture(e.pointerId)) svgRef.current.releasePointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      touches.current.delete(e.pointerId);
+      const g = gesture.current;
+      if (g?.kind === 'pinch') {
+        const rest = [...touches.current.entries()];
+        const el = scrollRef.current;
+        if (rest.length === 1 && el) {
+          // One finger left after a pinch: carry on panning with it, never a tap.
+          const [id, at] = rest[0];
+          gesture.current = { kind: 'tap', id, x: at.x, y: at.y, left: el.scrollLeft, top: el.scrollTop, moved: true };
+        } else if (rest.length === 0) {
+          gesture.current = null;
+        }
+        return;
+      }
+      if (g?.kind === 'tap') {
+        if (g.id !== e.pointerId) return;
+        gesture.current = null;
+        if (!g.moved && e.type === 'pointerup') actAt(toPoint(e));
+        return;
+      }
+    }
     if (panRef.current) {
       panRef.current = null;
       setPanning(false);
@@ -253,9 +352,9 @@ export function MarkupOverlay({
         {m.aiDraft && <DraftOutline markup={m} px={px} />}
 
         {/* Hit areas, only while the markup can be clicked */}
-        {interactive && box && <rect {...box} fill="transparent" />}
+        {interactive && box && <rect {...absoluteBox(m, hitPad)} fill="transparent" />}
         {interactive && isLine && (
-          <path d={outline} fill="none" stroke="transparent" strokeWidth={Math.max(12 * px, 4)} pointerEvents="stroke" />
+          <path d={outline} fill="none" stroke="transparent" strokeWidth={Math.max((coarse ? 24 : 12) * px, 4)} pointerEvents="stroke" />
         )}
 
         {/* Vertex handles for reshaping a selected line */}
@@ -266,10 +365,10 @@ export function MarkupOverlay({
             <rect
               key={i}
               data-vertex={i}
-              x={p.x - 4 * px}
-              y={p.y - 4 * px}
-              width={8 * px}
-              height={8 * px}
+              x={p.x - handle}
+              y={p.y - handle}
+              width={2 * handle}
+              height={2 * handle}
               className="fill-sheet stroke-selection"
               strokeWidth={1.5 * px}
               style={{ cursor: 'crosshair' }}
@@ -334,6 +433,7 @@ export function MarkupOverlay({
       className="absolute inset-0 h-full w-full touch-none select-none"
       style={{ cursor: cursorStyle }}
       fontFamily="inherit"
+      onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

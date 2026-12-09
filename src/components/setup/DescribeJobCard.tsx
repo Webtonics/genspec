@@ -68,7 +68,7 @@ export function DescribeJobCard({ job }: { job: Job }) {
         description="Write the job in plain English. AI drafts the fields for you to check; nothing changes until you apply it."
         actions={<AiBadge />}
       />
-      <div className="p-5">
+      <div className="p-4 sm:p-5">
         {status === null ? (
           <div className="h-24 animate-pulse rounded-lg bg-surface-2" />
         ) : !status.enabled ? (
@@ -94,7 +94,7 @@ export function DescribeJobCard({ job }: { job: Job }) {
                   Use the example
                 </Button>
               )}
-              <span className="ml-auto text-xs text-muted">
+              <span className="text-xs text-muted sm:ml-auto">
                 The AI only reads the text. Unit conversions and every calculation run in GenSpec.
               </span>
             </div>
@@ -198,7 +198,7 @@ function DraftReview({
         </div>
       </div>
 
-      <div className="space-y-5 bg-surface px-4 py-4">
+      <div className="space-y-5 overflow-x-auto bg-surface px-4 py-4">
         {empty && <p className="text-sm text-muted">The description did not contain job or section data. Add sizes, lengths, pressures or elevations and try again.</p>}
 
         {plan.job.length > 0 && (
@@ -310,7 +310,7 @@ function DraftReview({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-violet-200 px-4 py-3 scada:border-[#FFB020]/20">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-violet-200 px-4 py-3 scada:border-[#FFB020]/20">
         <Button variant="ghost" onClick={onDiscard}>
           <X size={15} />
           Discard

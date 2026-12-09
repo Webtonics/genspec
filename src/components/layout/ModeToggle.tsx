@@ -19,15 +19,17 @@ export function ModeToggle() {
             key={m.mode}
             type="button"
             aria-pressed={active}
+            aria-label={`${m.label} mode`}
+            title={`${m.label} mode`}
             onClick={() => setMode(m.mode)}
             className={cx(
-              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors sm:px-2.5',
               'focus-visible:outline-2 focus-visible:outline-primary',
               active ? 'bg-surface text-ink shadow-sm ring-1 ring-line scada:text-primary' : 'text-muted hover:text-ink',
             )}
           >
             <span className={cx('size-2.5 rounded-full', m.swatch)} aria-hidden />
-            {m.label}
+            <span className="max-sm:hidden">{m.label}</span>
           </button>
         );
       })}

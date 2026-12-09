@@ -1,17 +1,23 @@
-import { LoaderCircle, Shapes, X } from 'lucide-react';
+import { Check, LoaderCircle, Shapes, Trash, Undo2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import { bounds } from '@/markup/geometry';
+import { isPolylineType } from '@/markup/ops';
 import { cx } from '@/lib/cx';
+import { MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, MarkupType } from '@/model/types';
 import { usePdfDocument, usePdfPage } from '@/pdf/usePdf';
-import { MarkupIcon } from './MarkupGlyph';
+import { Button, IconButton } from '../ui/Button';
+import { deleteSelected, finishDraft } from './actions';
+import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
 import { MarkupOverlay } from './MarkupOverlay';
 import { PdfCanvas, ScadaPdfFilter } from './PdfCanvas';
 import { useStudio } from './studioStore';
 import { TOOLS, toolDef } from './tools';
 
-/** Space around the page inside the scroll area, px. */
+/** Space around the page inside the scroll area, px. Phones get less so the page fits larger. */
 const PAD = 40;
+const PAD_NARROW = 12;
 
 /** Scroll area with the page centred, zoom anchored to the cursor, fit on load. */
 export function DrawingViewer({ job }: { job: Job }) {
@@ -55,20 +61,21 @@ export function DrawingViewer({ job }: { job: Job }) {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  const pad = viewport.width > 0 && viewport.width < 640 ? PAD_NARROW : PAD;
   const pageW = (size?.width ?? 0) * zoom;
   const pageH = (size?.height ?? 0) * zoom;
-  const contentW = Math.max(viewport.width, pageW + 2 * PAD);
-  const contentH = Math.max(viewport.height, pageH + 2 * PAD);
+  const contentW = Math.max(viewport.width, pageW + 2 * pad);
+  const contentH = Math.max(viewport.height, pageH + 2 * pad);
   const offsetAt = (z: number) => ({
-    x: (Math.max(viewport.width, (size?.width ?? 0) * z + 2 * PAD) - (size?.width ?? 0) * z) / 2,
-    y: (Math.max(viewport.height, (size?.height ?? 0) * z + 2 * PAD) - (size?.height ?? 0) * z) / 2,
+    x: (Math.max(viewport.width, (size?.width ?? 0) * z + 2 * pad) - (size?.width ?? 0) * z) / 2,
+    y: (Math.max(viewport.height, (size?.height ?? 0) * z + 2 * pad) - (size?.height ?? 0) * z) / 2,
   });
 
   // Fit the whole page when the drawing loads or when asked.
   useLayoutEffect(() => {
     if (!size || viewport.width === 0 || fittedFor.current === fitNonce) return;
     fittedFor.current = fitNonce;
-    const z = Math.min((viewport.width - 2 * PAD) / size.width, (viewport.height - 2 * PAD) / size.height);
+    const z = Math.min((viewport.width - 2 * pad) / size.width, (viewport.height - 2 * pad) / size.height);
     useStudio.getState().zoomTo(z);
   }, [size, viewport.width, viewport.height, fitNonce]);
 
@@ -165,6 +172,8 @@ export function DrawingViewer({ job }: { job: Job }) {
         )}
 
         <MarkupLegend job={job} />
+        <DraftBar jobId={job.id} />
+        <SelectionBar job={job} />
         <ScadaPdfFilter />
       </div>
       <StatusBar />
@@ -218,7 +227,7 @@ function MarkupLegend({ job }: { job: Job }) {
       <button
         type="button"
         onClick={toggle}
-        className="absolute bottom-3 left-3 z-10 flex cursor-pointer items-center gap-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-md ring-1 ring-line hover:bg-surface-2"
+        className="absolute bottom-3 left-3 z-10 flex cursor-pointer items-center gap-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-md ring-1 ring-line hover:bg-surface-2 max-md:hidden"
       >
         <Shapes size={14} />
         Legend
@@ -227,7 +236,7 @@ function MarkupLegend({ job }: { job: Job }) {
   }
 
   return (
-    <div className="absolute bottom-3 left-3 z-10 w-60 rounded-lg bg-surface/95 shadow-lg ring-1 ring-line backdrop-blur">
+    <div className="absolute top-3 left-3 z-10 w-60 rounded-lg bg-surface/95 shadow-lg ring-1 ring-line backdrop-blur md:top-auto md:bottom-3">
       <div className="flex items-center justify-between border-b border-line py-1.5 pr-1.5 pl-3">
         <span className="text-xs font-semibold text-ink">Legend</span>
         <button
@@ -257,6 +266,80 @@ function MarkupLegend({ job }: { job: Job }) {
   );
 }
 
+/** Finish, step back or cancel a boundary or purge route being drawn. Needed on touch, where there is no double-click or Enter. */
+function DraftBar({ jobId }: { jobId: string }) {
+  const tool = useStudio((s) => s.tool);
+  const draft = useStudio((s) => s.draft);
+  const setDraft = useStudio((s) => s.setDraft);
+  if (!draft.length || !isPolylineType(tool)) return null;
+  return (
+    <div
+      data-testid="draft-bar"
+      className="absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-surface p-1 pl-3 text-xs shadow-lg ring-1 ring-line max-md:bottom-3 md:top-3"
+    >
+      <span className="mr-1 whitespace-nowrap text-muted tabular-nums">
+        {draft.length} {draft.length === 1 ? 'point' : 'points'}
+      </span>
+      <IconButton aria-label="Remove last point" title="Remove last point" onClick={() => setDraft(draft.slice(0, -1))}>
+        <Undo2 size={15} />
+      </IconButton>
+      <Button size="sm" variant="ghost" onClick={() => setDraft([])}>
+        Cancel
+      </Button>
+      <Button size="sm" variant="primary" disabled={draft.length < 2} onClick={() => finishDraft(jobId)}>
+        <Check size={14} />
+        Finish
+      </Button>
+    </div>
+  );
+}
+
+/** Phones only: the selected markup, with edit and delete, while the panel sheet is closed. */
+function SelectionBar({ job }: { job: Job }) {
+  const selectedId = useStudio((s) => s.selectedId);
+  const sheetOpen = useStudio((s) => s.sheetOpen);
+  const drafting = useStudio((s) => s.draft.length > 0);
+  const select = useStudio((s) => s.select);
+  const markup = job.markups.find((m) => m.id === selectedId);
+  if (!markup || sheetOpen || drafting) return null;
+  const open = () => {
+    const studio = useStudio.getState();
+    studio.setPanel('properties');
+    studio.setSheetOpen(true);
+  };
+  return (
+    <div
+      data-testid="selection-bar"
+      className="absolute inset-x-3 bottom-3 z-20 flex items-center gap-1.5 rounded-xl bg-surface p-1.5 pl-2 shadow-lg ring-1 ring-line md:hidden"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sheet ring-1 ring-line">
+        <MarkupIcon type={markup.type} className="size-7" />
+      </span>
+      <button type="button" onClick={open} className="min-w-0 flex-1 cursor-pointer px-1 text-left">
+        <span className="block truncate text-[10px] font-semibold tracking-wider text-muted uppercase">
+          {MARKUP_TYPE_LABELS[markup.type]}
+          {markup.aiDraft && <span className="text-ai-draft"> · AI draft</span>}
+        </span>
+        <span className="block truncate font-mono text-sm font-semibold text-ink">
+          {markup.tag}
+          {markup.type === 'valve' && (
+            <span className="ml-1.5 font-sans text-xs font-normal text-muted">{positionAbbrev(markup.valvePosition)}</span>
+          )}
+        </span>
+      </button>
+      <Button size="sm" onClick={open}>
+        Edit
+      </Button>
+      <IconButton variant="danger" aria-label={`Delete ${markup.tag}`} onClick={() => deleteSelected(job.id)}>
+        <Trash size={15} />
+      </IconButton>
+      <IconButton aria-label="Clear selection" onClick={() => select(null)}>
+        <X size={15} />
+      </IconButton>
+    </div>
+  );
+}
+
 /** What the current tool does, pointer position in points, and zoom. */
 function StatusBar() {
   const tool = useStudio((s) => s.tool);
@@ -264,20 +347,26 @@ function StatusBar() {
   const zoom = useStudio((s) => s.zoom);
   const draftLength = useStudio((s) => s.draft.length);
   const spaceHeld = useStudio((s) => s.spaceHeld);
+  const touch = useCoarsePointer();
+  const points = `${draftLength} ${draftLength === 1 ? 'point' : 'points'} placed.`;
 
   const hint = spaceHeld
     ? 'Release Space to go back to the tool.'
     : draftLength
-      ? `${draftLength} ${draftLength === 1 ? 'point' : 'points'} placed. Keep clicking, then double-click or Enter to finish. Esc cancels.`
-      : toolDef(tool).hint;
+      ? touch
+        ? `${points} Keep tapping, then tap Finish.`
+        : `${points} Keep clicking, then double-click or Enter to finish. Esc cancels.`
+      : touch
+        ? toolDef(tool).touchHint
+        : toolDef(tool).hint;
 
   return (
-    <div className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 text-xs text-muted">
+    <div className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-3 text-xs text-muted sm:px-4">
       <span className="truncate">
         <span className="font-semibold text-ink">{toolDef(tool).label}:</span> {hint}
       </span>
       <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
-        {cursor ? `x ${cursor.x.toFixed(1)}  y ${cursor.y.toFixed(1)} pt  ·  ` : ''}
+        {cursor && <span className="max-sm:hidden">{`x ${cursor.x.toFixed(1)}  y ${cursor.y.toFixed(1)} pt  ·  `}</span>}
         {Math.round(zoom * 100)}%
       </span>
     </div>

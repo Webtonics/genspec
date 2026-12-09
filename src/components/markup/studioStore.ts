@@ -18,6 +18,10 @@ const LOCATE_ZOOM = 1.75;
 export const ZOOM_MAX = 6;
 const clampZoom = (z: number) => Math.min(Math.max(z, ZOOM_MIN), ZOOM_MAX);
 
+/** Below the md breakpoint the side panel becomes a bottom sheet over the drawing. */
+export const NARROW_QUERY = '(max-width: 767.98px)';
+const isNarrow = () => typeof window !== 'undefined' && window.matchMedia?.(NARROW_QUERY).matches;
+
 type StudioState = {
   tool: Tool;
   selectedId: string | null;
@@ -38,6 +42,8 @@ type StudioState = {
   /** Bumped to ask the viewer to scroll a markup into view. */
   focus: { id: string; nonce: number } | null;
   panel: SidePanel;
+  /** Narrow screens only: whether the panel is open as a bottom sheet. */
+  sheetOpen: boolean;
   locate: LocateRequest | null;
 
   setTool: (tool: Tool) => void;
@@ -54,6 +60,7 @@ type StudioState = {
   setNewSection: (id: string | null) => void;
   focusMarkup: (id: string, page: number) => void;
   setPanel: (panel: SidePanel) => void;
+  setSheetOpen: (open: boolean) => void;
   /** Scroll to a point (in page points) and pulse a marker on it. */
   locatePoint: (point: Point, page: number, label: string) => void;
   reset: () => void;
@@ -72,6 +79,7 @@ const initial = {
   newSectionId: undefined,
   focus: null,
   panel: 'properties' as SidePanel,
+  sheetOpen: false,
   locate: null,
 };
 
@@ -79,9 +87,10 @@ const initial = {
 export const useStudio = create<StudioState>()((set, get) => ({
   ...initial,
   fitNonce: 0,
-  showLegend: true,
+  // The floating legend would cover most of a phone screen, so it starts hidden there.
+  showLegend: !isNarrow(),
 
-  setTool: (tool) => set({ tool, draft: [] }),
+  setTool: (tool) => set({ tool, draft: [], sheetOpen: false }),
   select: (selectedId) => set({ selectedId }),
   setHover: (hoverId) => set({ hoverId }),
   setPage: (pageNumber) => set({ pageNumber, selectedId: null, draft: [] }),
@@ -93,11 +102,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setSpaceHeld: (spaceHeld) => set({ spaceHeld }),
   toggleLegend: () => set({ showLegend: !get().showLegend }),
   setNewSection: (newSectionId) => set({ newSectionId }),
-  focusMarkup: (id, page) => set({ selectedId: id, pageNumber: page, focus: { id, nonce: Date.now() } }),
-  setPanel: (panel) => set({ panel }),
+  // Showing something on the drawing closes the bottom sheet so it is not hidden behind it.
+  focusMarkup: (id, page) => set({ selectedId: id, pageNumber: page, focus: { id, nonce: Date.now() }, sheetOpen: false }),
+  setPanel: (panel) => set(panel === 'register' ? { panel, sheetOpen: true } : { panel }),
+  setSheetOpen: (sheetOpen) => set({ sheetOpen }),
   locatePoint: (point, page, label) =>
     set((s) => ({
       ...(s.pageNumber !== page ? { pageNumber: page, selectedId: null, draft: [] } : {}),
+      sheetOpen: false,
       zoom: clampZoom(Math.max(s.zoom, LOCATE_ZOOM)),
       zoomAnchor: null,
       locate: { point, page, label, nonce: Date.now() },

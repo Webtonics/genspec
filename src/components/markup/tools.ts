@@ -1,21 +1,54 @@
 import { MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Tool } from './studioStore';
 
-export type ToolDef = { tool: Tool; label: string; short: string; key: string; hint: string };
+export type ToolDef = {
+  tool: Tool;
+  label: string;
+  short: string;
+  key: string;
+  hint: string;
+  /** The hint for touch screens: tap instead of click, no keyboard. */
+  touchHint: string;
+};
 
 const label = (tool: Tool) => (tool === 'select' ? 'Select' : tool === 'pan' ? 'Pan' : MARKUP_TYPE_LABELS[tool]);
 
-const def = (tool: Tool, short: string, key: string, hint: string): ToolDef => ({ tool, label: label(tool), short, key, hint });
+const def = (tool: Tool, short: string, key: string, hint: string, touchHint?: string): ToolDef => ({
+  tool,
+  label: label(tool),
+  short,
+  key,
+  hint,
+  touchHint: touchHint ?? hint.replace(/\bClick/g, 'Tap').replace(/\bclick/g, 'tap'),
+});
 
 /** Toolbar groups, in order. Keys are single-letter shortcuts. */
 export const TOOL_GROUPS: ToolDef[][] = [
   [
-    def('select', 'Select', 'V', 'Click a markup to select it, drag to move it. Delete removes it.'),
-    def('pan', 'Pan', 'H', 'Drag to pan. Hold Space to pan with any tool. Ctrl and scroll to zoom.'),
+    def(
+      'select',
+      'Select',
+      'V',
+      'Click a markup to select it, drag to move it. Delete removes it.',
+      'Tap a markup to select it, drag it to move it. Drag the drawing to pan, pinch to zoom.',
+    ),
+    def('pan', 'Pan', 'H', 'Drag to pan. Hold Space to pan with any tool. Ctrl and scroll to zoom.', 'Drag to pan, pinch to zoom.'),
   ],
   [
-    def('boundary', 'Boundary', 'L', 'Click around the test limit to add points. Double-click or Enter to finish, Esc to cancel.'),
-    def('purgeRoute', 'Purge', 'P', 'Click along the purge route in flow order. Double-click or Enter to finish, Esc to cancel.'),
+    def(
+      'boundary',
+      'Boundary',
+      'L',
+      'Click around the test limit to add points. Double-click or Enter to finish, Esc to cancel.',
+      'Tap around the test limit to add points, then tap Finish.',
+    ),
+    def(
+      'purgeRoute',
+      'Purge',
+      'P',
+      'Click along the purge route in flow order. Double-click or Enter to finish, Esc to cancel.',
+      'Tap along the purge route in flow order, then tap Finish.',
+    ),
   ],
   [
     def('blind', 'Blind', 'B', 'Click on the line to place a spectacle blind.'),
