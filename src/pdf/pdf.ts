@@ -5,7 +5,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import type { DrawingText } from '@/markup/drawingText';
+import { type DrawingText, placeTextRun } from '@/markup/drawingText';
 import { type Matrix, type PathOps, type Segment, segmentsFromOperatorList } from '@/markup/lineSnap';
 import type { Drawing } from '@/model/types';
 
@@ -91,9 +91,8 @@ export async function extractPageText(page: PDFPageProxy): Promise<DrawingText[]
   const out: DrawingText[] = [];
   for (const item of content.items) {
     if (!('str' in item) || !item.str.trim()) continue;
-    const [, , , , x, y] = pdfjs.Util.transform(viewport.transform, item.transform) as number[];
-    const height = Math.hypot(item.transform[2], item.transform[3]);
-    out.push({ str: item.str, x: x + item.width / 2, y: y - height / 2, width: item.width, height });
+    const m = pdfjs.Util.transform(viewport.transform, item.transform) as Matrix;
+    out.push(placeTextRun(item.str, m, item.width, Math.hypot(item.transform[2], item.transform[3])));
   }
   return out;
 }
