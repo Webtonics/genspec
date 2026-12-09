@@ -22,11 +22,39 @@ Teach GenSpec how this business marks up a test pack, so its drawings and the AI
    - Scope highlight that follows the pipe, one colour per test pack.
    - Valve line-up number (v1, v2...) kept separate from the drawing tag, with a green or red fill for open or closed.
    - One SP series for spades and blinds.
-   - Visible callout notes with a leader arrow.
+   - Visible callout notes with a leader arrow. Done: the Note tool.
    - Test pack legend showing the calculated test pressure.
    - Numbers frozen once a pack is issued; valves added later take a suffix (v41a).
 
-## Questions for the engineer
+## Then: design change markups
+
+The engineer's second reference is a tie-in redline, not a test pack: three as-built P&IDs (two scanned sideways, one CAD print with no text layer) marked up in Acrobat with callouts, new lines, a reducing tee, a double block and bleed arrangement, and white boxes over parts of the original. GenSpec already does the hard parts (rotated scans, keeping the original unaltered, comments kept in the export, lists from markups). This is what it takes to produce that redline, and better, from the job data.
+
+- [x] Turn a sheet that was scanned sideways, a quarter turn at a time. Markups follow the sheet and the export prints it upright.
+- [x] Symbol size per drawing (50%, 75%, standard, 125%), for dense sheets where full size symbols cover the linework.
+- [x] Note callouts with a leader arrow and an optional highlight (yellow box in the studio, red text in the export). An empty note is never printed.
+- [ ] **New pipe run.** Draw a new line as a polyline with its size and line number, labelled on the drawing and listed as a new line.
+- [ ] **Fittings.** Reducer, reducing tee, flange pair, cap, line crossing, cut mark and off-sheet connector.
+- [ ] **Double block and bleed as one item.** Two valves and the bleed or drain placed together, with the drain size, entered in the valve list as one isolation.
+- [ ] **Tie-in points and a tie-in register.** TI-01, TI-02... with line, size, type (cold cut, hot tap, weld), the isolation it needs and the drawing it is on.
+- [ ] **Removals shown, not hidden.** Equipment and pipe being removed drawn struck through or hatched, so the original stays readable underneath (the reference blanks it out with white boxes).
+- [ ] **Lists from the redline.** New line list, new valve list, isolation list for the tie-in work, and a rough material take-off (pipe by size, fittings, valves, flanges, gaskets, bolt sets) counted from the markups by deterministic code.
+- [ ] **Cross-sheet checks.** An off-sheet connector names the other sheet and line, and GenSpec flags a connector with no matching end.
+- [ ] **Revision clouds per revision.** Each change carries its revision letter and triangle, with a list of changes per revision.
+- [ ] **Redline feeds the test pack.** New lines become test sections with their size and length, and tie-in welds become joints in the joint register.
+
+### Questions for the engineer: design change
+
+- [ ] **Symbols on the existing lines.** What do the red dots and the double bars on the existing 16" lines mean: cut points, spades, or tie-in points?
+- [ ] **Line number.** One callout names a line number one digit different from the line it points to. Typo, or a different line?
+- [ ] **Share of the work.** How much of the work is design change redlines compared with test packs? Should design change be its own job type in GenSpec?
+- [ ] **Formats.** Is there a tie-in register, isolation list or MTO format the team already uses? A blank sample of each would set the columns.
+- [ ] **Pipe class data.** Can we have the piping class sheets (flange rating, gasket, bolt sizes) so the MTO and the joint register fill themselves in?
+- [ ] **Tie-in welds.** Are tie-in welds that cannot be pressure tested handled as golden welds (full NDT instead), and should the test pack list them?
+- [ ] **White boxes.** Do the white boxes over the original always mean "removed"? Would struck through or hatched removals be acceptable instead?
+- [ ] **Use of the drawing.** May this redline be sent to the AI service for testing and kept as a private benchmark (never shipped in the app)?
+
+## Questions for the engineer: test packs
 
 Conventions read from TP1 that need confirming before they become defaults:
 
