@@ -85,6 +85,19 @@ describe('symbol texts', () => {
     ]);
   });
 
+  it('prints where an off-sheet connector leads and the line it carries', () => {
+    const texts = (extra: object) => symbolTexts({ type: 'offSheet', tag: 'OS-1', ...extra }).map((t) => t.text);
+    expect(texts({})).toEqual(['OS-1']);
+    expect(texts({ toPage: 2 })).toEqual(['Sheet 2']);
+    expect(texts({ toPage: 2, text: 'DEC-EXP-PID-2002', line: '16"-SW-4808-03' })).toEqual(['DEC-EXP-PID-2002', '16"-SW-4808-03']);
+    // The line goes under the flag, or beside it below the drawing number on a vertical line.
+    const [above, under] = symbolTexts({ type: 'offSheet', tag: 'OS-1', text: 'A', line: 'L' });
+    expect(under.y).toBeGreaterThan(above.y);
+    const [beside, next] = symbolTexts({ type: 'offSheet', tag: 'OS-1', text: 'A', line: 'L', rotation: 90 });
+    expect(next.x).toBe(beside.x);
+    expect(next.y).toBeGreaterThan(beside.y);
+  });
+
   it('prints a new valve with its size before the tag', () => {
     expect(symbolTexts({ type: 'valve', tag: 'MV-201', size: '12', valvePosition: 'open' }).map((t) => t.text)).toEqual(['12" MV-201', 'OPEN']);
   });

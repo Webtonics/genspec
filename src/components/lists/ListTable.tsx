@@ -2,24 +2,18 @@ import { Crosshair, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cx } from '@/lib/cx';
-import { type ListRow, type Tone, displayValue, editTarget, storedValue } from '@/lists/buildLists';
+import { type ListRow, displayValue, editTarget, storedValue } from '@/lists/buildLists';
 import { type ListColumn, type ListDef } from '@/lists/definitions';
 import { updateMarkup } from '@/markup/ops';
 import type { Job, TieInType, ValvePosition } from '@/model/types';
 import { jobPath } from '@/navigation';
 import { useListStore } from '@/store/listStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
+import { TONE_CLASSES } from '../ui/tone';
 
 const CELL =
   'h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-sm text-ink outline-none transition-colors ' +
   'placeholder:italic placeholder:text-muted/40 hover:border-line focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/20';
-
-const TONE: Record<Tone, string> = {
-  red: 'bg-red-50 text-red-700 ring-red-600/25 scada:bg-red-500/10 scada:text-red-400 scada:ring-red-400/30',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/30 scada:bg-[#FFB020]/10 scada:text-[#FFB020] scada:ring-[#FFB020]/30',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/25 scada:bg-[#00E87B]/10 scada:text-[#00E87B] scada:ring-[#00E87B]/30',
-  muted: 'text-muted ring-line',
-};
 
 /** Write one cell: markup fields through undo history, list fields to the list store. */
 function writeCell(job: Job, def: ListDef, col: ListColumn, row: ListRow, value: string) {
@@ -87,7 +81,7 @@ function Cell({ job, def, col, row }: { job: Job; def: ListDef; col: ListColumn;
       const tone = row.tones[col.key];
       if (tone && tone !== 'muted') {
         return (
-          <span className={cx('ml-1 inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset', TONE[tone])}>
+          <span className={cx('ml-1 inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset', TONE_CLASSES[tone])}>
             {value}
           </span>
         );

@@ -1,5 +1,5 @@
 /**
- * The lists generated from the markups: five for the test pack, five for a design
+ * The lists generated from the markups: five for the test pack, six for a design
  * change (redline). Columns are shared by the Lists
  * page and the Excel export, so both always show the same fields.
  *
@@ -21,6 +21,7 @@ export type ListKey =
   | 'isolations'
   | 'newLines'
   | 'newValves'
+  | 'offSheets'
   | 'mto';
 
 /** Test pack lists, or design change lists that come from a redline. */
@@ -84,6 +85,15 @@ const select = (key: string, header: string, width: number, opts: Option[]): Lis
   options: opts,
 });
 const date = (key: string, header: string, width: number): ListColumn => ({ key, header, width, kind: 'date', source: 'list' });
+/** Text held on the markup itself, so editing it here edits the drawing. */
+const markupText = (key: string, header: string, width: number, placeholder?: string): ListColumn => ({
+  key,
+  header,
+  width,
+  kind: 'text',
+  source: 'markup',
+  placeholder,
+});
 /** A size held on the markup itself, so editing it here edits the drawing. */
 const markupSize = (header = 'Size (in)'): ListColumn => ({ key: 'size', header, width: 9, kind: 'text', source: 'markup', align: 'center' });
 
@@ -301,6 +311,28 @@ export const LIST_DEFS: ListDef[] = [
       text('rating', 'Rating', 16, 'e.g. ASME 600'),
       select('ends', 'End connection', 15, options('Flanged RF', 'Flanged RTJ', 'Butt weld', 'Socket weld', 'Threaded')),
       select('operator', 'Operator', 14, options('Hand wheel', 'Lever', 'Gearbox', 'Actuated')),
+      notes,
+    ],
+  },
+  {
+    key: 'offSheets',
+    set: 'change',
+    title: 'Off-sheet connections',
+    sheetName: 'Off-sheet connections',
+    fileSlug: 'Off-sheet-connections',
+    description:
+      'Lines that leave one sheet and continue on another. A connector to another page of this drawing is checked for a connector there pointing back, carrying the same line.',
+    types: ['offSheet'],
+    empty: 'No off-sheet connectors yet.',
+    columns: [
+      no,
+      tag('Connector'),
+      readonly('sheet', 'Sheet', 8),
+      markupText('line', 'Line no.', 18, 'e.g. 16"-SW-4808-03'),
+      markupText('text', 'Drawing no.', 23, 'e.g. DEC-EXP-PID-2002'),
+      readonly('toSheet', 'Continues on', 13),
+      readonly('partner', 'Matching end', 14),
+      readonly('check', 'Check', 34),
       notes,
     ],
   },

@@ -230,9 +230,12 @@ describe('a design change redline', () => {
       'Isolation list',
       'New line list',
       'New valve list',
+      'Off-sheet connections',
       'Material take-off',
       'Sign-off sheet',
     ]);
+    const connections = texts[pack.parts.find((p) => p.title === 'Off-sheet connections')!.firstPage - 1];
+    expect(connections).toMatch(/OS-1.*DEC-EXP-PID-2002.*Other drawing/);
     const isolations = texts[pack.parts.find((p) => p.title === 'Isolation list')!.firstPage - 1];
     expect(isolations).toMatch(/DBB-1.*Double block and bleed.*TI-01/);
     const mto = texts[pack.parts.find((p) => p.title === 'Material take-off')!.firstPage - 1];

@@ -28,7 +28,10 @@ export type SymbolText = {
 };
 
 /** What a symbol's look depends on. */
-export type SymbolSpec = { type: SymbolType } & Pick<Markup, 'valvePosition' | 'fitting' | 'tag' | 'size' | 'size2' | 'text' | 'rotation'>;
+export type SymbolSpec = { type: SymbolType } & Pick<
+  Markup,
+  'valvePosition' | 'fitting' | 'tag' | 'size' | 'size2' | 'text' | 'rotation' | 'toPage' | 'line'
+>;
 
 export type Box = [x: number, y: number, width: number, height: number];
 
@@ -335,8 +338,15 @@ export function symbolTexts(m: SymbolSpec): SymbolText[] {
       ];
     }
     case 'offSheet': {
-      const text = m.text?.trim() || tag;
-      return text ? [besideBox('offSheet', rotation, undefined, text)] : [];
+      // The drawing it continues on (or the sheet of this one) by the flag, the line it carries under it.
+      const text = m.text?.trim() || (m.toPage ? `Sheet ${m.toPage}` : tag);
+      const line = m.line?.trim();
+      const texts = text ? [besideBox('offSheet', rotation, undefined, text)] : [];
+      if (line) {
+        const [x, y, w, h] = rotatedBox('offSheet', rotation);
+        texts.push(vertical ? label(line, x + w + 2.5, y + h / 2 + 10.5, 'start', 5.6) : label(line, x + w / 2, y + h + 7, 'middle', 5.6));
+      }
+      return texts;
     }
     case 'newMark':
       // Printed bare, as the engineers draw it. The line it marks carries its own number.

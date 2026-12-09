@@ -129,6 +129,8 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('tieInType' in patch && !patch.tieInType) delete updated.tieInType;
     if ('isNew' in patch && !patch.isNew) delete updated.isNew;
     if ('isolates' in patch && !patch.isolates) delete updated.isolates;
+    if ('toPage' in patch && !patch.toPage) delete updated.toPage;
+    if ('line' in patch && !patch.line?.trim()) delete updated.line;
     if ('rotation' in patch && !patch.rotation) delete updated.rotation;
     return updated;
   });

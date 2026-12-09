@@ -5,6 +5,7 @@
  */
 import type { JobCalc } from '@/calc';
 import { fmtNumber, fmtValue } from '@/lib/format';
+import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
 import { distanceToPolyline } from '@/markup/geometry';
 import { ISOLATION_TYPES, isolatedTieIn } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
@@ -143,6 +144,8 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
         notes: m.notes ?? '',
         size: m.size ?? '',
         tieInType: m.tieInType ?? '',
+        line: m.line ?? '',
+        text: m.text ?? '',
         ...derived,
       };
       const defaulted: Record<string, boolean> = {};
@@ -220,6 +223,19 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
       };
     }),
 
+    offSheets: rowsFor('offSheets', (m) => {
+      const check = checkOffSheet(job.markups, m, job.drawing?.pageCount ?? 1);
+      return {
+        derived: {
+          sheet: `Page ${m.page}`,
+          toSheet: m.toPage ? `Page ${m.toPage}` : 'Other drawing',
+          partner: check.partner ? `${check.partner.tag}, page ${check.partner.page}` : '',
+          check: check.label,
+        },
+        tones: { check: SHEET_CHECK_TONES[check.status] },
+      };
+    }),
+
     mto: rowsFor('mto', (m) => ({
       // Pipe is measured: its length comes from the new line list until a quantity is typed here.
       defaults: { qty: m.type === 'newLine' ? (fields[m.id]?.lengthM ?? '') : '1' },
@@ -246,21 +262,24 @@ export function displayValue(col: ListColumn, row: ListRow, job: Job): string {
 }
 
 export type EditTarget =
-  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' | 'size' | 'tieInType' }
+  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' | 'size' | 'tieInType' | 'line' | 'text' }
   | { kind: 'list' }
   | null;
 
+type MarkupField = 'tag' | 'sectionId' | 'size' | 'tieInType' | 'line' | 'text';
+const MARKUP_FIELDS: readonly MarkupField[] = ['tag', 'sectionId', 'size', 'tieInType', 'line', 'text'];
+
 /**
- * Where an edit to a cell is written. Tag, section, notes, size and tie-in type are the
- * markup's own fields, and a valve's (or a double block and bleed's) test position is
- * its state on the drawing, so those edit the markup. Everything else goes to the
- * per-job list store.
+ * Where an edit to a cell is written. Tag, section, notes, size, tie-in type and an
+ * off-sheet connector's line and drawing are the markup's own fields, and a valve's (or
+ * a double block and bleed's) test position is its state on the drawing, so those edit
+ * the markup. Everything else goes to the per-job list store.
  */
 export function editTarget(listKey: ListKey, col: ListColumn, markup: Markup): EditTarget {
   if (col.source === 'derived') return null;
   if (col.source === 'markup') {
     const field = col.key === 'section' ? 'sectionId' : col.key;
-    return field === 'tag' || field === 'sectionId' || field === 'size' || field === 'tieInType' ? { kind: 'markup', field } : { kind: 'markup', field: 'notes' };
+    return MARKUP_FIELDS.includes(field as MarkupField) ? { kind: 'markup', field: field as MarkupField } : { kind: 'markup', field: 'notes' };
   }
   if (listKey === 'lineup' && col.key === 'test' && (markup.type === 'valve' || markup.type === 'dbb')) {
     return { kind: 'markup', field: 'valvePosition' };

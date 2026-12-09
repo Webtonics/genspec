@@ -199,6 +199,28 @@ describe('design change lists', () => {
     expect(l.mto[0].defaulted.qty).toBe(true);
   });
 
+  it('checks off-sheet connectors across the pages of the drawing', () => {
+    let two: Markup[] = [];
+    const place = (page: number, patch: Parameters<typeof updateMarkup>[2]) => {
+      const r = createMarkup(two, { type: 'offSheet', page, points: [{ x: 100, y: 100 }] });
+      two = updateMarkup(r.markups, r.markup.id, patch);
+    };
+    place(1, { toPage: 2, line: '16"-SW-4803-03' });
+    place(2, { toPage: 1, line: '16"-SW-4808-03' });
+    place(1, { toPage: 2 });
+    place(1, { text: 'DEC-EXP-PID-2002' });
+    const job2: Job = { ...redline, drawing: { ...redline.drawing!, pageCount: 2 }, markups: two };
+    const rows = buildLists(job2, {}, calculateJob(job2, makeDefaultRules()), TODAY).offSheets;
+    expect(value(rows, 'tag')).toEqual(['OS-1', 'OS-2', 'OS-3', 'OS-4']);
+    expect(value(rows, 'toSheet')).toEqual(['Page 2', 'Page 1', 'Page 2', 'Other drawing']);
+    expect(value(rows, 'partner')).toEqual(['OS-2, page 2', 'OS-3, page 1', 'OS-2, page 2', '']);
+    expect(rows.map((r) => r.tones.check)).toEqual(['amber', 'green', 'green', 'muted']);
+    expect(rows[0].values.check).toBe('Line differs from OS-2 on page 2 (16"-SW-4808-03)');
+    expect(editTarget('offSheets', col('offSheets', 'line'), rows[0].markup)).toEqual({ kind: 'markup', field: 'line' });
+    expect(editTarget('offSheets', col('offSheets', 'text'), rows[0].markup)).toEqual({ kind: 'markup', field: 'text' });
+    expect(editTarget('offSheets', col('offSheets', 'check'), rows[0].markup)).toBeNull();
+  });
+
   it('edits size and tie-in type on the markup, and a DBB test position on the drawing', () => {
     const tie = redline.markups.find((m) => m.id === tieIn)!;
     expect(editTarget('tieIns', col('tieIns', 'size'), tie)).toEqual({ kind: 'markup', field: 'size' });
@@ -242,6 +264,7 @@ describe('Excel export', () => {
       'Isolations',
       'New lines',
       'New valves',
+      'Off-sheet connections',
       'Material take-off',
     ]);
 

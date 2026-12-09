@@ -1,12 +1,14 @@
-import { Check, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
+import { Check, CircleAlert, CircleCheck, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
 import { ISOLATION_TYPES, groupByType, isDesignChangeType, isPolylineType, isRotatable, isolatedTieIn, rotationPeriod } from '@/markup/ops';
 import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
+import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
 import { removalBox } from '@/markup/symbols';
 import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
 import type { FittingKind, Job, Markup, MarkupType, TieInType, ValvePosition } from '@/model/types';
 import { Button, IconButton } from '../ui/Button';
+import { TONE_CLASSES } from '../ui/tone';
 import { clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
 import { acceptDraft } from './aiActions';
 import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
@@ -155,6 +157,78 @@ function SizeFields({ job, markup }: { job: Job; markup: Markup }) {
   );
 }
 
+/** Where an off-sheet connector leads, the line it carries, and whether the other end is there. */
+function OffSheetFields({ job, markup }: { job: Job; markup: Markup }) {
+  const focusMarkup = useStudio((s) => s.focusMarkup);
+  const pageCount = job.drawing?.pageCount ?? 1;
+  const check = checkOffSheet(job.markups, markup, pageCount);
+  const tone = SHEET_CHECK_TONES[check.status];
+  const pages = Array.from({ length: pageCount }, (_, i) => i + 1).filter((p) => p !== markup.page);
+  const partner = check.partner;
+  return (
+    <>
+      {pageCount > 1 && (
+        <Field label="Continues on" htmlFor="markup-to-page">
+          <select
+            id="markup-to-page"
+            value={markup.toPage ?? ''}
+            onChange={(e) => updateSelected(job.id, { toPage: Number(e.target.value) || undefined })}
+            className={cx(control, 'h-9 cursor-pointer')}
+          >
+            <option value="">Another drawing</option>
+            {pages.map((p) => (
+              <option key={p} value={p}>
+                Page {p} of this drawing
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label={pageCount === 1 ? 'Continues on' : markup.toPage ? 'Drawing no. (optional)' : 'Drawing no.'} htmlFor="markup-text">
+        <CommitInput
+          id="markup-text"
+          autoFocus={!markup.text && !markup.toPage}
+          value={markup.text ?? ''}
+          placeholder="e.g. DEC-EXP-PID-2002"
+          onCommit={(text) => updateSelected(job.id, { text })}
+        />
+        <p className="mt-1.5 text-xs text-muted">
+          {markup.toPage
+            ? `Printed by the arrow. Left empty, "Sheet ${markup.toPage}" is printed.`
+            : 'The drawing the line continues on, printed by the arrow.'}
+        </p>
+      </Field>
+      <Field label="Line no." htmlFor="markup-line">
+        <CommitInput
+          id="markup-line"
+          value={markup.line ?? ''}
+          placeholder={'e.g. 16"-SW-4808-03'}
+          onCommit={(line) => updateSelected(job.id, { line })}
+          className="font-mono"
+        />
+        <p className="mt-1.5 text-xs text-muted">The line it carries, printed under the arrow. Both ends should name the same line.</p>
+      </Field>
+      <div
+        data-testid="sheet-check"
+        data-status={check.status}
+        className={cx('flex items-start gap-2 rounded-lg px-3 py-2 text-xs ring-1 ring-inset', TONE_CLASSES[tone])}
+      >
+        {tone === 'green' ? <CircleCheck size={14} className="mt-px shrink-0" /> : <CircleAlert size={14} className="mt-px shrink-0" />}
+        <span className="min-w-0 flex-1 leading-relaxed">{check.label}</span>
+        {partner && (
+          <button
+            type="button"
+            className="shrink-0 cursor-pointer font-semibold underline-offset-2 hover:underline"
+            onClick={() => focusMarkup(partner.id, partner.page)}
+          >
+            Show
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** The tie-in a valve, blind or double block and bleed isolates, for the isolation list. */
 function IsolatesField({ job, markup }: { job: Job; markup: Markup }) {
   const tieIns = job.markups.filter((m) => m.type === 'tieIn');
@@ -270,18 +344,7 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
         </Field>
       )}
 
-      {markup.type === 'offSheet' && (
-        <Field label="Continues on" htmlFor="markup-text">
-          <CommitInput
-            id="markup-text"
-            autoFocus={!markup.text}
-            value={markup.text ?? ''}
-            placeholder="e.g. DEC-EXP-PID-2002"
-            onCommit={(text) => updateSelected(job.id, { text })}
-          />
-          <p className="mt-1.5 text-xs text-muted">The drawing or sheet the line continues on, printed by the arrow.</p>
-        </Field>
-      )}
+      {markup.type === 'offSheet' && <OffSheetFields job={job} markup={markup} />}
 
       {markup.type === 'valve' && (
         <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">

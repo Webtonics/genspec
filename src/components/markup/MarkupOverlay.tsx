@@ -6,6 +6,8 @@ import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject,
 import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import type { DrawingText } from '@/markup/drawingText';
 import { calloutLayout } from '@/markup/callout';
+import { checkOffSheet, isSheetProblem } from '@/markup/crossSheet';
+import { type SymbolSpec, symbolTexts } from '@/markup/shapes';
 import { clampPoint, cloudPath, polylinePath } from '@/markup/geometry';
 import {
   draftPointsToFinish,
@@ -82,6 +84,43 @@ function DraftOutline({ markup, px, scale }: { markup: Markup; px: number; scale
   );
 }
 
+/** A symbol's box grown to take in its labels (text width estimated), so an outline does not cross them. */
+function labelledBox(m: Markup, pad: number, scale: number) {
+  const b = absoluteBox(m, 0, scale);
+  const p = m.points[0];
+  let [minX, minY, maxX, maxY] = [b.x, b.y, b.x + b.width, b.y + b.height];
+  for (const t of symbolTexts(m as SymbolSpec)) {
+    const w = t.text.length * t.size * 0.58;
+    const left = t.anchor === 'start' ? t.x : t.anchor === 'middle' ? t.x - w / 2 : t.x - w;
+    minX = Math.min(minX, p.x + left * scale);
+    maxX = Math.max(maxX, p.x + (left + w) * scale);
+    minY = Math.min(minY, p.y + (t.y - t.size * 0.8) * scale);
+    maxY = Math.max(maxY, p.y + (t.y + t.size * 0.3) * scale);
+  }
+  return { x: minX - pad, y: minY - pad, width: maxX - minX + 2 * pad, height: maxY - minY + 2 * pad };
+}
+
+/** Amber outline and "CHECK" on an off-sheet connector whose other end is missing or names another line. Studio only. */
+function SheetCheckOutline({ markup, px, scale }: { markup: Markup; px: number; scale: number }) {
+  const box = labelledBox(markup, 3, scale);
+  const font = Math.max(6, 8 * px);
+  return (
+    <g pointerEvents="none" data-sheet-check="problem">
+      <rect
+        {...box}
+        rx={4}
+        fill="none"
+        className="stroke-amber-500"
+        strokeWidth={1.3 * px + 0.3}
+        strokeDasharray={`${4 * px + 1.5} ${3 * px + 1}`}
+      />
+      <text x={box.x + box.width} y={box.y + box.height + font * 1.05} textAnchor="end" fontSize={font} fontWeight={700} className="fill-amber-600">
+        CHECK
+      </text>
+    </g>
+  );
+}
+
 export function MarkupOverlay({
   job,
   size,
@@ -122,6 +161,11 @@ export function MarkupOverlay({
   const scale = symbolScale(job.drawing);
   const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
   const pageMarkups = job.markups.filter((m) => m.page === pageNumber);
+  // Off-sheet connectors with no matching end on the page they point to.
+  const pageCount = job.drawing?.pageCount ?? 1;
+  const sheetProblems = new Set(
+    pageMarkups.filter((m) => m.type === 'offSheet' && isSheetProblem(checkOffSheet(job.markups, m, pageCount).status)).map((m) => m.id),
+  );
 
   const toPoint = (e: { clientX: number; clientY: number }): Point => {
     const ctm = svgRef.current?.getScreenCTM();
@@ -377,6 +421,7 @@ export function MarkupOverlay({
           <MarkupGlyph markup={m} sectionName={m.sectionId ? sectionNames.get(m.sectionId) : undefined} scale={scale} />
         </g>
         {m.aiDraft && <DraftOutline markup={m} px={px} scale={scale} />}
+        {sheetProblems.has(m.id) && <SheetCheckOutline markup={m} px={px} scale={scale} />}
 
         {/* Hit areas, only while the markup can be clicked */}
         {interactive && box && <rect {...absoluteBox(m, hitPad, scale)} fill="transparent" />}

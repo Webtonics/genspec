@@ -133,6 +133,10 @@ export type Markup = {
   tag: string;
   /** Callout: the note printed on the drawing. Off-sheet connector: the drawing or sheet it continues on. */
   text?: string;
+  /** Off-sheet connector: the page of this drawing the line continues on. Unset: another drawing. */
+  toPage?: number;
+  /** Off-sheet connector: the line number it carries to the other sheet. */
+  line?: string;
   /** Nominal size in inches as typed (16, 1-1/2): new pipe, fittings, new valve, double block and bleed, tie-in. */
   size?: string;
   /** Second size in inches: reducer small end, tee branch, or the bleed of a double block and bleed. */
