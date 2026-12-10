@@ -399,15 +399,20 @@ class PackBuilder {
     const source = await PDFDocument.load(base64ToBytes(job.drawing.pdfBase64));
     // Each sheet as the studio shows it: crop box, page rotation (and any turn), and the comments already on it.
     const sheets = prepareSheets(source, job.drawing.turns);
+    // The sheets this pack marks up; a sheet with nothing on it is left out (each band keeps "page n of m").
+    const all = sheets.map((_, i) => i + 1);
+    const marked = all.filter((n) => job.markups.some((m) => m.page === n));
+    const pageNos = marked.length > 0 ? marked : all;
     const scale = symbolScale(job.drawing);
     const embedded = await this.doc.embedPages(
-      sheets.map((s) => s.page),
-      sheets.map((s) => s.box),
+      pageNos.map((n) => sheets[n - 1].page),
+      pageNos.map((n) => sheets[n - 1].box),
     );
     const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
     const comments = currentRevisionComments(job);
 
-    embedded.forEach((emb, i) => {
+    embedded.forEach((emb, k) => {
+      const i = pageNos[k] - 1;
       const at = rotatedPlacement(sheets[i].rotation, emb.width, emb.height);
       const w = at.width;
       const h = at.height;

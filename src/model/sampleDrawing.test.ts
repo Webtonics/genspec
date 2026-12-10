@@ -5,14 +5,16 @@ import { DEMO_JOB_IDS, makeDemoJobs, makeSampleDrawing } from './seed';
 const A3_LANDSCAPE = { width: (420 * 72) / 25.4, height: (297 * 72) / 25.4 };
 
 describe('sample P&ID', () => {
-  it('is a valid one page A3 landscape PDF', async () => {
+  it('is a valid two sheet A3 landscape PDF', async () => {
     const drawing = makeSampleDrawing();
     const pdf = await PDFDocument.load(drawing.pdfBase64);
-    expect(pdf.getPageCount()).toBe(1);
-    expect(drawing.pageCount).toBe(1);
-    const { width, height } = pdf.getPage(0).getSize();
-    expect(width).toBeCloseTo(A3_LANDSCAPE.width, 1);
-    expect(height).toBeCloseTo(A3_LANDSCAPE.height, 1);
+    expect(pdf.getPageCount()).toBe(2);
+    expect(drawing.pageCount).toBe(2);
+    for (const page of pdf.getPages()) {
+      const { width, height } = page.getSize();
+      expect(width).toBeCloseTo(A3_LANDSCAPE.width, 1);
+      expect(height).toBeCloseTo(A3_LANDSCAPE.height, 1);
+    }
   });
 
   it('carries the client drawing number in its metadata and file name', async () => {

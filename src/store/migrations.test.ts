@@ -8,8 +8,8 @@ import { JOB_STORE_VERSION, migrateJobState } from './migrations';
 const v1Jobs = (): Job[] => makeDemoJobs().map(({ drawing: _drawing, ...job }) => job);
 
 describe('migrateJobState', () => {
-  it('is at version 2', () => {
-    expect(JOB_STORE_VERSION).toBe(2);
+  it('is at version 3', () => {
+    expect(JOB_STORE_VERSION).toBe(3);
   });
 
   it('v1 to v2 attaches the sample P&ID to the demo hydrotest job', () => {
@@ -34,6 +34,17 @@ describe('migrateJobState', () => {
     const jobs = v1Jobs().filter((j) => j.id !== DEMO_JOB_IDS.hydrotest);
     const out = migrateJobState({ jobs, activeJobId: null }, 1);
     expect(out.jobs.map((j) => j.id)).toEqual([DEMO_JOB_IDS.nitrogen]);
+  });
+
+  it('v2 to v3 swaps the one-sheet sample for the two-sheet one, keeping turns, size and markups', () => {
+    const [hydro, n2] = makeDemoJobs();
+    const old = { ...hydro, drawing: { ...makeSampleDrawing(), pdfBase64: 'old', pageCount: 1, symbolScale: 0.75 } };
+    const uploaded = { ...n2, drawing: { fileName: 'client.pdf', pdfBase64: 'mine', pageCount: 1 } };
+    const out = migrateJobState({ jobs: [old, uploaded], activeJobId: hydro.id }, 2);
+    expect(out.jobs[0].drawing).toEqual({ ...makeSampleDrawing(), symbolScale: 0.75 });
+    expect(out.jobs[0].drawing?.pageCount).toBe(2);
+    expect(out.jobs[0].markups).toBe(old.markups);
+    expect(out.jobs[1]).toEqual(uploaded);
   });
 
   it('survives corrupt storage', () => {

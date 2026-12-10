@@ -4,8 +4,12 @@
  *   public/samples/sample-pid.pdf       the drawing, served to the browser
  *   src/model/samplePid.generated.ts    a base64 copy seeded into the demo job
  *
- * Fictional client "Delta Export Co.": A3 landscape, pig launcher L-101, 12 inch
- * export line 12"-EXP-001 with MV-101, MV-102 and KV-101, receiver R-101.
+ * Fictional client "Delta Export Co.", two A3 landscape sheets:
+ *   sheet 1: pig launcher L-101, 12 inch export line 12"-EXP-001 with MV-101,
+ *            MV-102 and KV-101, receiver R-101
+ *   sheet 2: the receiver outlet 12"-EXP-020 on to terminal storage T-301A/B
+ * The off-page connectors on the two sheets point at each other, so the sheets
+ * can be checked against one another.
  *
  * Geometry is authored in PDF points from the top-left corner of the page with y
  * pointing down, the same convention GenSpec uses for markups, so positions read
@@ -273,7 +277,7 @@ function instrument(s: Sheet, x: number, yLine: number, yBubble: number, letters
 }
 
 /** Angle pattern pressure safety valve on a vessel nozzle, discharging right. */
-function psv(s: Sheet, x: number, yNozzle: number, tag: string) {
+function psv(s: Sheet, x: number, yNozzle: number, tag: string, set = '99 barg') {
   const c = yNozzle - 24;
   s.line(x, yNozzle, x, c + 10, LW.small);
   s.polyline([[x, c], [x - 3, c - 3], [x + 3, c - 6], [x - 3, c - 9], [x + 3, c - 12], [x, c - 14]], 0.7);
@@ -282,7 +286,7 @@ function psv(s: Sheet, x: number, yNozzle: number, tag: string) {
   s.line(x + 10, c, x + 30, c, LW.small);
   s.text('TO FLARE', x + 32, c + 2, { size: 5 });
   s.text(tag, x - 7, c - 2, { size: 6, font: 'bold', align: 'right' });
-  s.text('SET 99 barg', x - 7, c + 6, { size: 5, align: 'right' });
+  s.text(`SET ${set}`, x - 7, c + 6, { size: 5, align: 'right' });
 }
 
 /** Solid flow arrow on a line. */
@@ -338,9 +342,9 @@ function insulatingJoint(s: Sheet, x: number, tag: string) {
   s.text(tag, x, M + 18, { size: 5.5, align: 'center' });
 }
 
-function codeBreak(s: Sheet, x: number, left: string, right: string) {
+function codeBreak(s: Sheet, x: number, left: string, right: string, label = 'CODE BREAK') {
   s.line(x, M - 55, x, M + 55, 0.7, [4, 2.5]);
-  s.text('CODE BREAK', x, M - 60, { size: 5, font: 'bold', align: 'center' });
+  s.text(label, x, M - 60, { size: 5, font: 'bold', align: 'center' });
   s.text(left, x - 3, M - 48, { size: 5, align: 'right' });
   s.text(right, x + 3, M - 48, { size: 5 });
 }
@@ -362,6 +366,30 @@ function lineLabel(s: Sheet, text: string, x: number, y: number, align: Align = 
 function valveTag(s: Sheet, tag: string, x: number, y: number, align: Align = 'center', nc = false) {
   s.text(tag, x, y, { size: 6, font: 'bold', align });
   if (nc) s.text('NC', x, y + 8, { size: 5, align });
+}
+
+/** Globe body control valve with a diaphragm actuator, on a horizontal line. */
+function controlValve(s: Sheet, cx: number, cy: number) {
+  valve(s, cx, cy, 'h', { flanged: true });
+  s.line(cx, cy, cx, cy - 15, 0.8);
+  s.path(`M ${cx - 9} ${cy - 15} A 9 9 0 0 1 ${cx + 9} ${cy - 15} Z`, { stroke: BLACK, fill: WHITE, width: 0.9 });
+}
+
+/** Flow element in the line: a pair of flanges with the meter between. */
+function flowElement(s: Sheet, x: number, y: number) {
+  s.rect(x - 7, y - 5, 14, 10, { stroke: BLACK, fill: WHITE, width: 0.9 });
+  s.line(x - 9, y - 9, x - 9, y + 9, 1.4);
+  s.line(x + 9, y - 9, x + 9, y + 9, 1.4);
+}
+
+/** Vertical storage tank with a floating roof drawn inside. */
+function tank(s: Sheet, x1: number, x2: number, top: number, bottom: number, tag: string, service: string) {
+  s.rect(x1, top, x2 - x1, bottom - top, { stroke: BLACK, fill: WHITE, width: LW.equipment });
+  s.line(x1 + 4, top + 14, x2 - 4, top + 14, 0.8);
+  s.line(x1 + 4, top + 14, x1 + 4, top + 20, 0.8);
+  s.line(x2 - 4, top + 14, x2 - 4, top + 20, 0.8);
+  s.text(tag, (x1 + x2) / 2, (top + bottom) / 2 + 6, { size: 7.5, font: 'bold', align: 'center' });
+  s.text(service, (x1 + x2) / 2, (top + bottom) / 2 + 15, { size: 5, align: 'center' });
 }
 
 /** Equipment callout: underlined tag and description lines. */
@@ -433,7 +461,7 @@ function drawProcess(s: Sheet) {
 
   // Off-page connectors
   offPage(s, 80, 170, HDR, 'FROM P-101A/B', 'DEC-PID-1001');
-  offPage(s, 1060, 1140, OUT, 'TO T-301A/B', 'DEC-PID-3001');
+  offPage(s, 1060, 1140, OUT, 'TO T-301A/B', 'DEC-EXP-PID-2001 SHT 2');
 
   // Launcher station
   valve(s, 410, HDR, 'h', { ball: true, flanged: true });
@@ -505,6 +533,59 @@ function drawProcess(s: Sheet) {
   lineLabel(s, '8"-EXP-021', 980, 400, 'right');
 }
 
+/** Sheet 2: the receiver outlet from sheet 1 through metering and pressure control to the storage tanks. */
+function drawTerminal(s: Sheet) {
+  const MAN = 760; // tank inlet manifold
+  const TA = 250; // branch to T-301A
+  const TB2 = 470; // branch to T-301B
+  const TANK = { x1: 960, x2: 1080 };
+
+  s.line(170, M, MAN, M, LW.process); // 12"-EXP-020 from the receiver
+  s.line(MAN, TA, MAN, TB2, LW.process); // manifold
+  s.line(MAN, TA, TANK.x1, TA, LW.process); // 10"-EXP-022A
+  s.line(MAN, TB2, TANK.x1, TB2, LW.process); // 10"-EXP-022B
+
+  callout(s, 420, 66, '12"-EXP-020', ['RECEIVER OUTLET TO TERMINAL', 'ASME B31.3, CLASS A6B / A1B', 'DESIGN 99 barg UPSTREAM OF PCV-301']);
+  callout(s, 1020, 66, 'T-301A/B', ['TERMINAL STORAGE TANKS', '2 x 20,000 m³, FLOATING ROOF', 'SEE DEC-PID-3001']);
+
+  offPage(s, 80, 170, M, 'FROM R-101', 'DEC-EXP-PID-2001 SHT 1');
+  lineLabel(s, '12"-EXP-020', 215, M - 5);
+  arrow(s, 195, M, 'r');
+
+  valve(s, 260, M, 'h', { ball: true, flanged: true });
+  valveTag(s, 'MV-301', 260, M - 12);
+  instrument(s, 300, M, 405, 'PI', '301');
+
+  flowElement(s, 360, M);
+  s.text('FE-301', 360, M + 20, { size: 5.5, align: 'center' });
+  instrument(s, 360, M - 9, 315, 'FT', '301');
+  s.line(360, 304.5, 360, 272.5, LW.instrument, [3, 2]); // signal to the terminal DCS
+  bubble(s, 360, 262, 'FQI', '301', { dcs: true });
+
+  controlValve(s, 450, M);
+  valveTag(s, 'PCV-301', 450, M + 22);
+  codeBreak(s, 495, 'A6B', 'A1B', 'SPEC BREAK');
+  instrument(s, 530, M, 405, 'TT', '301');
+  psv(s, 575, M, 'PSV-301', '19 barg');
+  vent(s, 665, M);
+  drain(s, 700, M);
+  arrow(s, 732, M, 'r');
+
+  for (const [y, suffix, nc] of [
+    [TA, 'A', false],
+    [TB2, 'B', true],
+  ] as const) {
+    valve(s, 820, y, 'h', { ball: true, flanged: true, closed: nc });
+    valveTag(s, `MV-302${suffix}`, 820, y - 12);
+    if (nc) s.text('NC', 820, y + 17, { size: 5, align: 'center' });
+    lineLabel(s, `10"-EXP-022${suffix}`, 895, y - 5);
+    arrow(s, 935, y, 'r');
+    tank(s, TANK.x1, TANK.x2, y - 55, y + 45, `T-301${suffix}`, 'CRUDE STORAGE');
+    s.line(TANK.x2, y, TANK.x2 + 19.5, y, LW.instrument);
+    bubble(s, TANK.x2 + 30, y, 'LI', suffix === 'A' ? '301' : '302');
+  }
+}
+
 const NOTES = [
   'ALL DIMENSIONS IN mm AND ELEVATIONS IN m ABOVE DATUM UNLESS NOTED OTHERWISE.',
   'PIPELINE 12"-EXP-001: API 5L X52 PSL2, OD 323.9 mm, WT 9.53 mm, 3LPE COATED. DESIGN PRESSURE 99 barg, DESIGN CODE ASME B31.4.',
@@ -514,6 +595,15 @@ const NOTES = [
   'ALL VENTS AND DRAINS 2" WITH VALVE AND BLIND FLANGE. DRAINS ROUTED TO CLOSED DRAIN (CD).',
   'PIG SIGNALLERS XI-101 AND XI-201 SUPPLIED BY PIGGING VENDOR.',
   'INSULATING JOINTS IJ-101 AND IJ-201 MARK THE CATHODIC PROTECTION BOUNDARY.',
+];
+
+const NOTES_2 = [
+  'FOR GENERAL NOTES ON THE EXPORT PIPELINE SEE SHEET 1.',
+  'TERMINAL PIPEWORK: ASME B31.3. PIPE CLASS A6B (ASME CLASS 600) UPSTREAM OF PCV-301, A1B (ASME CLASS 150) DOWNSTREAM.',
+  'PSV-301 SET PRESSURE 19 barg, PROTECTS THE A1B PIPEWORK IF PCV-301 FAILS OPEN.',
+  'FT-301 IS THE CUSTODY TRANSFER METER. FLOW TOTAL TO THE TERMINAL DCS (FQI-301).',
+  'ONE TANK INLET VALVE OPEN IN NORMAL OPERATION: MV-302A OPEN, MV-302B NORMALLY CLOSED.',
+  'ALL VENTS AND DRAINS 2" WITH VALVE AND BLIND FLANGE. DRAINS ROUTED TO CLOSED DRAIN (CD).',
 ];
 
 const REFERENCES: [string, string][] = [
@@ -533,7 +623,20 @@ const ABBREVIATIONS: [string, string][] = [
   ['QOC', 'QUICK OPENING CLOSURE'],
 ];
 
-function drawNotes(s: Sheet) {
+const REFERENCES_2: [string, string][] = [
+  ['DEC-PID-0001', 'P&ID LEGEND AND SYMBOLS'],
+  ['DEC-PID-3001', 'TERMINAL STORAGE T-301A/B'],
+  ['DEC-MS-3101', 'CUSTODY TRANSFER METERING'],
+];
+
+const ABBREVIATIONS_2: [string, string][] = [
+  ['CD', 'CLOSED DRAIN'],
+  ['FQI', 'FLOW TOTALISER'],
+  ['NC', 'NORMALLY CLOSED'],
+  ['PCV', 'PRESSURE CONTROL VALVE'],
+];
+
+function drawNotes(s: Sheet, notes = NOTES, references = REFERENCES, abbreviations = ABBREVIATIONS) {
   const split = 410;
   s.line(split, DIAGRAM_BOTTOM, split, AREA.bottom, LW.grid);
   s.line(TB.left, DIAGRAM_BOTTOM, TB.left, AREA.bottom, LW.grid);
@@ -542,7 +645,7 @@ function drawNotes(s: Sheet) {
   let y = DIAGRAM_BOTTOM + 13;
   s.text('NOTES', x, y, { size: 7, font: 'bold' });
   y += 11;
-  NOTES.forEach((note, i) => {
+  notes.forEach((note, i) => {
     s.text(`${i + 1}.`, x, y, { size: 6 });
     for (const line of s.wrap(note, split - x - 22, 6)) {
       s.text(line, x + 11, y, { size: 6 });
@@ -555,7 +658,7 @@ function drawNotes(s: Sheet) {
   y = DIAGRAM_BOTTOM + 13;
   s.text('REFERENCE DRAWINGS', rx, y, { size: 7, font: 'bold' });
   y += 11;
-  for (const [no, title] of REFERENCES) {
+  for (const [no, title] of references) {
     s.text(no, rx, y, { size: 6 });
     s.text(title, rx + 62, y, { size: 6 });
     y += 9;
@@ -563,7 +666,7 @@ function drawNotes(s: Sheet) {
   y += 10;
   s.text('ABBREVIATIONS', rx, y, { size: 7, font: 'bold' });
   y += 11;
-  for (const [abbr, meaning] of ABBREVIATIONS) {
+  for (const [abbr, meaning] of abbreviations) {
     s.text(abbr, rx, y, { size: 6 });
     s.text(meaning, rx + 62, y, { size: 6 });
     y += 9;
@@ -609,7 +712,16 @@ function drawRevisions(s: Sheet) {
   });
 }
 
-function drawTitleBlock(s: Sheet) {
+/** The sheets of the drawing: number, the third title line, and what is drawn on each. */
+const SHEETS = [
+  { subtitle: 'PIG LAUNCHER L-101 TO PIG RECEIVER R-101', draw: (s: Sheet) => (drawProcess(s), drawNotes(s)) },
+  {
+    subtitle: 'RECEIVER R-101 OUTLET TO TERMINAL STORAGE',
+    draw: (s: Sheet) => (drawTerminal(s), drawNotes(s, NOTES_2, REFERENCES_2, ABBREVIATIONS_2)),
+  },
+];
+
+function drawTitleBlock(s: Sheet, sheetNo: number) {
   const { left, right, top, bottom } = TB;
   const width = right - left;
   s.rect(left, top, width, bottom - top, { stroke: BLACK, width: LW.frame });
@@ -634,7 +746,7 @@ function drawTitleBlock(s: Sheet) {
   const cx = left + width / 2;
   s.text('PIPING AND INSTRUMENTATION DIAGRAM', cx, r1 + 19, { size: 10, font: 'bold', align: 'center' });
   s.text('12" EXPORT LINE EXP-001', cx, r1 + 31, { size: 8.5, font: 'bold', align: 'center' });
-  s.text('PIG LAUNCHER L-101 TO PIG RECEIVER R-101', cx, r1 + 42, { size: 7, align: 'center' });
+  s.text(SHEETS[sheetNo - 1].subtitle, cx, r1 + 42, { size: 7, align: 'center' });
 
   // Row 3: signatures
   const r3 = r2 + 32;
@@ -658,7 +770,7 @@ function drawTitleBlock(s: Sheet) {
   const cells: [string, string, number, number][] = [
     ['DRAWING NO.', 'DEC-EXP-PID-2001', 230, 12],
     ['REV', '0', 55, 12],
-    ['SHEET', '1 OF 1', 75, 9],
+    ['SHEET', `${sheetNo} OF ${SHEETS.length}`, 75, 9],
     ['SCALE', 'NTS', 75, 9],
     ['SIZE', 'A3', 75, 9],
   ];
@@ -676,26 +788,25 @@ function drawTitleBlock(s: Sheet) {
 async function main() {
   const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle('DEC-EXP-PID-2001 Rev 0: P&ID 12in Export Line EXP-001');
-  doc.setSubject('Pig launcher L-101 to pig receiver R-101. Fictional sample drawing for demonstration.');
+  doc.setSubject('Pig launcher L-101 to pig receiver R-101, and on to terminal storage. Fictional sample drawing for demonstration.');
   doc.setAuthor('Delta Export Co. (fictional)');
   doc.setCreator('GenSpec sample generator');
   doc.setProducer('pdf-lib');
   doc.setCreationDate(ISSUE_DATE);
   doc.setModificationDate(ISSUE_DATE);
 
-  const page = doc.addPage([W, H]);
   const fonts = {
     regular: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     oblique: await doc.embedFont(StandardFonts.HelveticaOblique),
   };
-  const sheet = new Sheet(page, fonts);
-
-  drawFrame(sheet);
-  drawProcess(sheet);
-  drawNotes(sheet);
-  drawRevisions(sheet);
-  drawTitleBlock(sheet);
+  SHEETS.forEach((def, i) => {
+    const sheet = new Sheet(doc.addPage([W, H]), fonts);
+    drawFrame(sheet);
+    def.draw(sheet);
+    drawRevisions(sheet);
+    drawTitleBlock(sheet, i + 1);
+  });
 
   const bytes = await doc.save();
 
@@ -719,7 +830,7 @@ async function main() {
     ].join('\n'),
   );
 
-  console.log(`Wrote ${relative(ROOT, PDF_OUT)} (${(bytes.length / 1024).toFixed(1)} KB, A3 landscape)`);
+  console.log(`Wrote ${relative(ROOT, PDF_OUT)} (${(bytes.length / 1024).toFixed(1)} KB, ${doc.getPageCount()} A3 landscape sheets)`);
   console.log(`Wrote ${relative(ROOT, TS_OUT)} (${(base64.length / 1024).toFixed(1)} KB base64)`);
 }
 

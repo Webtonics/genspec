@@ -103,6 +103,9 @@ describe('test pack FOR REVIEW', () => {
     expect(drawing).toContain('DEC-EXP-PID-2001'); // the client's own title block, embedded
     for (const tag of ['TL-1 · TP-012', 'B1', 'B2', 'MV-101', 'CLOSED', 'V1', 'PRG-1', 'PI']) expect(drawing).toContain(tag);
     expect(drawing).toContain('GENSPEC MARKUP LAYER');
+    // Only sheet 1 carries markups, so sheet 2 of the drawing is left out.
+    expect(drawing).toContain('page 1 of 2');
+    expect(texts.join(' ')).not.toContain('page 2 of 2');
   });
 
   it('prints the calculations with their working and flag', () => {
@@ -253,6 +256,21 @@ describe('a design change redline', () => {
 
   it('lists the double block and bleed as one isolation in the valve line-up', () => {
     expect(texts[6]).toMatch(/DBB-1.*DBB isolation.*Closed/);
+  });
+});
+
+describe('a test that spans both sheets of the drawing', () => {
+  it('includes each sheet that carries markups, in order', async () => {
+    const base = markedUpJob();
+    const { markups } = createMarkup(base.markups, { type: 'offSheet', page: 2, points: [{ x: 125, y: 360 }] });
+    const pack = await build({ ...base, markups });
+    const texts = await pageTexts(pack.bytes);
+    expect(pack.parts.find((p) => p.title === 'Marked-up test limit diagram')).toEqual({ title: 'Marked-up test limit diagram', firstPage: 2, pageCount: 2 });
+    expect(texts[1]).toContain('page 1 of 2');
+    expect(texts[2]).toContain('page 2 of 2');
+    // The client's sheet 2, with its own off-page connector back to sheet 1.
+    expect(texts[2]).toContain('FROM R-101');
+    expect(texts[2]).toContain('2 OF 2');
   });
 });
 
