@@ -187,9 +187,9 @@ export function revisionTriangle(cv: Canvas, cx: number, cy: number, rev: string
   cv.text(rev, cx, cy + h / 3 - 2.6, { size: size * 0.5, font: 'bold', color: COLORS.markup, align: 'center' });
 }
 
-/** Revision cloud around a markup with the revision delta at its top right corner. */
-export function cloudMarkup(cv: Canvas, m: Markup, origin: Point, rev: string, scale = 1) {
+/** Revision triangle at a markup's top right corner, with a cloud around the markup when asked. */
+export function revisionMark(cv: Canvas, m: Markup, origin: Point, rev: string, cloud: boolean, scale = 1) {
   const pts = revisionCloudCorners(m, 9, scale);
-  cv.path(cloudPath(pts, true, 9), origin.x, origin.y, { stroke: COLORS.markup, width: 1.4 });
+  if (cloud) cv.path(cloudPath(pts, true, 9), origin.x, origin.y, { stroke: COLORS.markup, width: 1.4 });
   revisionTriangle(cv, origin.x + pts[1].x + 4, origin.y + pts[1].y - 4, rev, 14);
 }

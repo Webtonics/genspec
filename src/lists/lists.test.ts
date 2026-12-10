@@ -221,6 +221,29 @@ describe('design change lists', () => {
     expect(editTarget('offSheets', col('offSheets', 'check'), rows[0].markup)).toBeNull();
   });
 
+  it('lists the changes by revision, oldest first, with what each one changes', () => {
+    // After the first issue: a blind added at revision B, a reducer at C.
+    let later = redline.markups;
+    const inits: Parameters<typeof createMarkup>[1][] = [
+      { type: 'blind', page: 1, points: [{ x: 50, y: 50 }], rev: 'B' },
+      { type: 'fitting', page: 1, points: [{ x: 640, y: 250 }], fitting: 'reducer', rev: 'C' },
+    ];
+    for (const init of inits) later = createMarkup(later, init).markups;
+    const job3: Job = { ...redline, revision: 'C', markups: later };
+    const rows = buildLists(job3, fields, calculateJob(job3, makeDefaultRules()), TODAY).revisions;
+    expect(value(rows, 'rev')).toEqual([...Array(rows.length - 2).fill('A'), 'B', 'C']);
+    expect(value(rows, 'no')).toEqual(rows.map((_, i) => String(i + 1)));
+    expect(value(rows, 'change').slice(-2)).toEqual(['Blind added', 'Reducer']);
+    const byTag = (tag: string) => rows.find((r) => r.values.tag === tag)?.values.change;
+    expect(byTag('12"-EXP-002')).toBe('New pipe, 12"');
+    expect(byTag('FT-1')).toBe('Reducing tee, 12" x 8"');
+    expect(byTag('TI-01')).toBe('Tie-in, hot tap, 12"');
+    expect(byTag('MV-201')).toBe('New valve, 12"');
+    expect(byTag('NC-1')).toBe('Existing line marked as new construction, 16"');
+    // Existing valves of the first issue are not changes.
+    expect(byTag('MV-101')).toBeUndefined();
+  });
+
   it('edits size and tie-in type on the markup, and a DBB test position on the drawing', () => {
     const tie = redline.markups.find((m) => m.id === tieIn)!;
     expect(editTarget('tieIns', col('tieIns', 'size'), tie)).toEqual({ kind: 'markup', field: 'size' });
@@ -266,6 +289,7 @@ describe('Excel export', () => {
       'New valves',
       'Off-sheet connections',
       'Material take-off',
+      'Changes by revision',
     ]);
 
     const ws = back.getWorksheet('Blind list')!;

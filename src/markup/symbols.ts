@@ -20,7 +20,7 @@ export function markupBounds(m: Markup, scale = 1) {
   return { minX: p.x + x, minY: p.y + y, maxX: p.x + x + w, maxY: p.y + y + h };
 }
 
-/** Corners of the revision cloud drawn around a markup that a client comment refers to. */
+/** Corners of the revision cloud around a markup; the triangle sits at the top right one. */
 export function revisionCloudCorners(m: Markup, pad = 9, scale = 1) {
   const b = markupBounds(m, scale);
   return [

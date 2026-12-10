@@ -9,7 +9,8 @@ import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
 import { distanceToPolyline } from '@/markup/geometry';
 import { ISOLATION_TYPES, isolatedTieIn } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
-import { FITTING_LABELS, MARKUP_TYPE_LABELS } from '@/model/options';
+import { compareRevisions, firstRevision } from '@/model/revision';
+import { FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPE_LABELS } from '@/model/options';
 import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
 import { LIST_BY_KEY, type ListColumn, type ListKey } from './definitions';
 
@@ -94,6 +95,36 @@ function takeOffItem(m: Markup, fields: FieldsByMarkup): { item: string; sizeTex
     };
   }
   return { item: FITTING_LABELS[m.fitting ?? 'reducer'], sizeText: fittingSizeLabel(m), unit: 'ea' };
+}
+
+/** What a markup changes, in a few plain words, for the changes by revision list. */
+function changeDescription(m: Markup): string {
+  const size = fmtSize(m.size);
+  const sized = (text: string, s = size) => (s ? `${text}, ${s}` : text);
+  switch (m.type) {
+    case 'newLine':
+      return sized('New pipe');
+    case 'newMark':
+      return sized('Existing line marked as new construction');
+    case 'fitting':
+      return sized(FITTING_LABELS[m.fitting ?? 'reducer'], fittingSizeLabel(m));
+    case 'dbb':
+      return sized('New double block and bleed');
+    case 'valve':
+      return m.isNew ? sized('New valve') : 'Valve added to the line-up';
+    case 'tieIn':
+      return sized(m.tieInType ? `Tie-in, ${TIE_IN_TYPE_LABELS[m.tieInType].toLowerCase()}` : 'Tie-in');
+    case 'offSheet':
+      return `Off-sheet connector to ${m.toPage ? `page ${m.toPage}` : m.text?.trim() || 'another drawing'}`;
+    case 'removal':
+      return 'Removed (hatched over)';
+    case 'callout': {
+      const text = (m.text ?? '').replace(/\s+/g, ' ').trim();
+      return text ? `Note: ${text.length > 70 ? `${text.slice(0, 67)}...` : text}` : 'Note';
+    }
+    default:
+      return `${MARKUP_TYPE_LABELS[m.type]} added`;
+  }
 }
 
 /** Isolation list: what each kind of isolation point is, and the state it must be held in. */
@@ -241,6 +272,14 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
       defaults: { qty: m.type === 'newLine' ? (fields[m.id]?.lengthM ?? '') : '1' },
       derived: takeOffItem(m, fields),
     })),
+
+    // Oldest revision first; within one, in markup type order.
+    revisions: rowsFor('revisions', (m) => ({
+      derived: { rev: m.rev ?? firstRevision(job), change: changeDescription(m), sheet: `Page ${m.page}` },
+    }))
+      .map((row, i) => ({ row, i }))
+      .sort((a, b) => compareRevisions(a.row.values.rev, b.row.values.rev) || a.i - b.i)
+      .map(({ row }, i) => ({ ...row, values: { ...row.values, no: String(i + 1) } })),
   };
 }
 

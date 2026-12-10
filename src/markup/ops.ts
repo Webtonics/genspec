@@ -82,6 +82,8 @@ export type NewMarkup = {
   fitting?: FittingKind;
   /** A valve placed with the design change tools: new work. */
   isNew?: boolean;
+  /** The revision it is added in, when after the first issue. */
+  rev?: string;
 };
 
 export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Markup[]; markup: Markup } {
@@ -97,6 +99,7 @@ export function createMarkup(markups: Markup[], init: NewMarkup): { markups: Mar
     ...(init.type === 'valve' || init.type === 'dbb' ? { valvePosition: init.valvePosition ?? DEFAULT_VALVE_POSITION } : {}),
     ...(init.type === 'fitting' ? { fitting: init.fitting ?? 'reducer' } : {}),
     ...(init.type === 'valve' && init.isNew ? { isNew: true } : {}),
+    ...(init.rev ? { rev: init.rev } : {}),
     ...(init.text?.trim() ? { text: init.text } : {}),
   };
   const next = retag([...markups, markup]);

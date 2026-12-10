@@ -168,4 +168,9 @@ export type Markup = {
   rotation?: number;
   /** Placed by "Mark up for me" from the AI drawing register, not yet accepted by an engineer. */
   aiDraft?: boolean;
+  /**
+   * The revision the markup was added in, when that was after the first issue. It then
+   * carries a triangle with this letter on the drawing, clouded while the revision is current.
+   */
+  rev?: string;
 };

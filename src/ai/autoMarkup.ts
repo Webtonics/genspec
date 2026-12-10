@@ -19,6 +19,8 @@ export type AutoMarkupInput = {
   pageSize: { width: number; height: number };
   markups: Markup[];
   sectionId?: string;
+  /** Revision stamp for the drafts, when the job is past its first issue. */
+  rev?: string;
 };
 
 export type Skipped = { label: string; why: string };
@@ -51,7 +53,7 @@ function isUnderlineOf(seg: Segment, run: DrawingText): boolean {
 const label = (s: { action: string; nearTag: string | null }) => (s.nearTag ? `${s.action} at ${s.nearTag}` : s.action);
 
 export function planAutoMarkup(input: AutoMarkupInput): AutoMarkupResult {
-  const { register, texts, segments, page, pageSize, sectionId } = input;
+  const { register, texts, segments, page, pageSize, sectionId, rev } = input;
   let markups = input.markups;
   const added: Markup[] = [];
   const skipped: Skipped[] = [];
@@ -97,7 +99,7 @@ export function planAutoMarkup(input: AutoMarkupInput): AutoMarkupResult {
   const used = new Map<string, number>();
 
   const add = (m: Omit<Parameters<typeof createMarkup>[1], 'page' | 'sectionId'>, extra: Partial<Markup>) => {
-    const result = createMarkup(markups, { ...m, page, sectionId });
+    const result = createMarkup(markups, { ...m, page, sectionId, rev });
     const id = result.markup.id;
     markups = result.markups.map((x) => (x.id === id ? { ...x, ...extra, aiDraft: true } : x));
     added.push(markups.find((x) => x.id === id) as Markup);

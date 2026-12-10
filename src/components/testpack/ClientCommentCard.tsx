@@ -50,8 +50,8 @@ export function ClientCommentCard({ job }: { job: Job }) {
           </select>
         </label>
         <p className="text-xs text-muted">
-          The pack goes back to FOR REVIEW at revision {next}. The comment is clouded on the drawing with a {next} revision
-          triangle and added to the revision table.
+          The pack goes back to FOR REVIEW at revision {next}. The markup it relates to, and anything added at revision {next},
+          is clouded on the drawing with a {next} revision triangle. The comment goes into the revision table.
         </p>
         <Button type="submit" className="w-full" disabled={!text.trim()}>
           <MessageSquarePlus size={15} />

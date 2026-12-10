@@ -235,6 +235,7 @@ describe('a design change redline', () => {
       'New valve list',
       'Off-sheet connections',
       'Material take-off',
+      'Changes by revision',
       'Sign-off sheet',
     ]);
     const connections = texts[pack.parts.find((p) => p.title === 'Off-sheet connections')!.firstPage - 1];
@@ -256,6 +257,17 @@ describe('a design change redline', () => {
 
   it('lists the double block and bleed as one isolation in the valve line-up', () => {
     expect(texts[6]).toMatch(/DBB-1.*DBB isolation.*Closed/);
+  });
+});
+
+describe('a markup added after the first issue', () => {
+  it('lists it under its revision and marks it on the drawing', async () => {
+    const base = markedUpJob();
+    const { markups } = createMarkup(base.markups, { type: 'drain', page: 1, points: [{ x: 700, y: 360 }], sectionId: 'demo-sec-tp012', rev: 'B' });
+    const pack = await build({ ...base, revision: 'B', markups });
+    const texts = await pageTexts(pack.bytes);
+    const part = pack.parts.find((p) => p.title === 'Changes by revision')!;
+    expect(texts[part.firstPage - 1]).toMatch(/B\s+D1\s+Drain added/);
   });
 });
 

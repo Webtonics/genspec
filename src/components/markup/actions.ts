@@ -18,6 +18,7 @@ import {
   updateMarkup,
 } from '@/markup/ops';
 import { pageTurn, turnMarkups, withPageTurn } from '@/markup/sheet';
+import { revisionStamp } from '@/model/revision';
 import type { Job, Point } from '@/model/types';
 import { loadPdf, pageViewport } from '@/pdf/pdf';
 import { useJobStore } from '@/store/jobStore';
@@ -60,6 +61,7 @@ export function placeSymbol(jobId: string, type: SymbolType, point: Point, texts
     tag: type === 'valve' && !isNew ? drawingTagForValve(job, point, texts) : undefined,
     ...(type === 'fitting' ? { fitting: studio.fittingKind } : {}),
     ...(isNew ? { isNew } : {}),
+    rev: revisionStamp(job),
   });
   commit(jobId, markups);
   studio.select(markup.id);
@@ -84,6 +86,7 @@ export function finishDraft(jobId: string) {
     points: fixed ? points.slice(0, fixed) : points,
     // Notes and design change items are about the drawing, not a test section.
     sectionId: type === 'callout' || isDesignChangeType(type) ? undefined : sectionForNewMarkups(job, studio.newSectionId),
+    rev: revisionStamp(job),
   });
   commit(jobId, markups);
   studio.select(markup.id);

@@ -11,6 +11,7 @@ import { readDrawing } from '@/ai/client';
 import { isScannedPage, renderPageImages } from '@/ai/renderPage';
 import { pageTurn } from '@/markup/sheet';
 import { drawingKey, extractPageSegments, extractPageText, loadPdf, pageViewport } from '@/pdf/pdf';
+import { revisionStamp } from '@/model/revision';
 import type { Markup } from '@/model/types';
 import { useJobStore } from '@/store/jobStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
@@ -99,6 +100,7 @@ export async function markUpForMe(jobId: string, pageNumber: number): Promise<Ma
       pageSize: size,
       markups: job.markups,
       sectionId: sectionForNewMarkups(job, useStudio.getState().newSectionId),
+      rev: revisionStamp(job),
     });
     if (result.added.length) useMarkupHistory.getState().commit(jobId, result.markups);
     const summary = { added: result.added.length, skipped: result.skipped };

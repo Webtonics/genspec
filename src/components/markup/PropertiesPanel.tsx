@@ -480,6 +480,12 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
               ? `Page ${markup.page}, box ${removal.width.toFixed(0)} x ${removal.height.toFixed(0)} pt`
               : `Page ${markup.page}, ${isCallout ? 'arrow at ' : ''}x ${p.x.toFixed(1)} pt, y ${p.y.toFixed(1)} pt`}
         </p>
+        {markup.rev && (
+          <p className="mt-1 text-xs text-muted" data-testid="markup-rev">
+            Added in revision {markup.rev}
+            {markup.rev === job.revision ? ', so it is clouded with a triangle until the next revision.' : ', marked with its triangle.'}
+          </p>
+        )}
         {isCallout && <p className="mt-1 text-xs text-muted">Drag the note to move it with its arrow, or drag a square handle to move one end.</p>}
         {isRemoval && <p className="mt-1 text-xs text-muted">Drag the box to move it, or drag a corner handle to resize it.</p>}
       </Field>

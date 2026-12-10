@@ -1,5 +1,5 @@
 /**
- * The lists generated from the markups: five for the test pack, six for a design
+ * The lists generated from the markups: five for the test pack, seven for a design
  * change (redline). Columns are shared by the Lists
  * page and the Excel export, so both always show the same fields.
  *
@@ -8,7 +8,8 @@
  *   list     extra fields stored per job in the list store, with defaults where sensible
  *   derived  read only, worked out from the job (row number, type, test pressure, status)
  */
-import { TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS, VALVE_POSITIONS } from '@/model/options';
+import { isDesignChangeType } from '@/markup/ops';
+import { MARKUP_TYPE_LABELS, TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS, VALVE_POSITIONS } from '@/model/options';
 import type { Markup, MarkupType } from '@/model/types';
 
 export type ListKey =
@@ -22,7 +23,8 @@ export type ListKey =
   | 'newLines'
   | 'newValves'
   | 'offSheets'
-  | 'mto';
+  | 'mto'
+  | 'revisions';
 
 /** Test pack lists, or design change lists that come from a redline. */
 export type ListSet = 'test' | 'change';
@@ -357,6 +359,19 @@ export const LIST_DEFS: ListDef[] = [
       text('material', 'Material / spec', 24, 'e.g. ASTM A234 WPB, Sch 40'),
       notes,
     ],
+  },
+  {
+    key: 'revisions',
+    set: 'change',
+    title: 'Changes by revision',
+    sheetName: 'Changes by revision',
+    fileSlug: 'Changes-by-revision',
+    description:
+      'What each revision changes on the drawing: the redline items, and anything added after the first issue. Items added after the first issue carry a triangle with their revision letter, clouded while that revision is current.',
+    types: Object.keys(MARKUP_TYPE_LABELS) as MarkupType[],
+    include: (m) => isDesignChangeType(m.type) || Boolean(m.isNew) || Boolean(m.rev),
+    empty: 'No changes yet. Redline items, and anything added after the first issue, are listed here by revision.',
+    columns: [no, readonly('rev', 'Rev', 6), tag('Item'), readonly('change', 'Change', 44), readonly('sheet', 'Sheet', 8), notes],
   },
 ];
 

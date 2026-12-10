@@ -15,12 +15,12 @@ import { fmtDate, fmtHours, fmtMinutes, fmtNumber, fmtValue } from '@/lib/format
 import { type FieldsByMarkup, buildLists, displayValue } from '@/lists/buildLists';
 import { LIST_DEFS } from '@/lists/definitions';
 import { MARKUP_TYPE_LABELS, MEDIUM_LABELS } from '@/model/options';
-import { currentRevisionComments, revisionRows } from '@/model/revision';
+import { revisionMarks, revisionRows } from '@/model/revision';
 import type { Job, MarkupType } from '@/model/types';
 import { RULE_DEFAULT_LABEL, type RuleSet } from '@/rules';
 import { type TitleBlockSettings, documentNumber } from '@/rules/titleBlock';
 import { prepareSheets, rotatedPlacement } from './drawingSource';
-import { cloudMarkup, drawMarkups, haloText, revisionTriangle } from './markupPdf';
+import { drawMarkups, haloText, revisionMark, revisionTriangle } from './markupPdf';
 import { COLORS, Canvas, type Fonts, hex } from './pdfKit';
 import { cloudPath } from '@/markup/geometry';
 import { symbolScale } from '@/markup/sheet';
@@ -409,7 +409,7 @@ class PackBuilder {
       pageNos.map((n) => sheets[n - 1].box),
     );
     const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
-    const comments = currentRevisionComments(job);
+    const marks = revisionMarks(job);
 
     embedded.forEach((emb, k) => {
       const i = pageNos[k] - 1;
@@ -422,9 +422,10 @@ class PackBuilder {
       const cv = new Canvas(page, this.fonts);
       const pageMarkups = job.markups.filter((m) => m.page === i + 1);
       drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames, scale);
-      for (const c of comments) {
-        const m = pageMarkups.find((x) => x.id === c.markupId);
-        if (m) cloudMarkup(cv, m, { x: 0, y: 0 }, c.rev, scale);
+      // Revision triangles on markups added after the first issue, clouded while their revision is current.
+      for (const mark of marks) {
+        const m = pageMarkups.find((x) => x.id === mark.markupId);
+        if (m) revisionMark(cv, m, { x: 0, y: 0 }, mark.rev, mark.cloud, scale);
       }
       this.drawingBand(cv, h, i + 1, sheets.length, pageMarkups);
     });

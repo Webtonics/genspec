@@ -23,7 +23,7 @@ import {
 import { symbolScale } from '@/markup/sheet';
 import { markupBounds, removalBox, revisionCloudCorners, rotatedBox } from '@/markup/symbols';
 import { previewTag } from '@/markup/tags';
-import { currentRevisionComments } from '@/model/revision';
+import { revisionMarks } from '@/model/revision';
 import type { Job, Markup, Point } from '@/model/types';
 import type { PageSize } from '@/pdf/usePdf';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
@@ -531,16 +531,16 @@ export function MarkupOverlay({
       {lines.map(renderMarkup)}
       {symbols.map(renderMarkup)}
       {callouts.map(renderMarkup)}
-      {currentRevisionComments(job).map((c) => {
+      {revisionMarks(job).map((c) => {
         const m = pageMarkups.find((x) => x.id === c.markupId);
         if (!m) return null;
         const pts = revisionCloudCorners(withDrag(m), 9, scale);
         const tx = pts[1].x + 4;
         const ty = pts[1].y - 4;
         return (
-          <g key={`${c.rev}-${c.at}`} pointerEvents="none" data-revision-cloud={c.rev}>
-            <title>{`Rev ${c.rev} client comment: ${c.text}`}</title>
-            <path d={cloudPath(pts, true, 9)} fill="none" className="stroke-markup" strokeWidth={1.4} />
+          <g key={c.markupId} pointerEvents="none" data-revision-mark={c.rev} {...(c.cloud ? { 'data-revision-cloud': c.rev } : {})}>
+            <title>{c.comment ? `Rev ${c.rev} client comment: ${c.comment}` : `Added in revision ${c.rev}`}</title>
+            {c.cloud && <path d={cloudPath(pts, true, 9)} fill="none" className="stroke-markup" strokeWidth={1.4} />}
             <polygon points={`${tx},${ty - 8.1} ${tx + 7},${ty + 4} ${tx - 7},${ty + 4}`} className="fill-sheet stroke-markup" strokeWidth={1.3} />
             <text x={tx} y={ty + 2.6} textAnchor="middle" fontSize={7} fontWeight={700} className="fill-markup">
               {c.rev}
