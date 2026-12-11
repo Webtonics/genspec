@@ -92,6 +92,8 @@ export type MarkupType =
   | 'recorder'
   | 'valve'
   | 'purgeRoute'
+  // Test pack scope: the in-scope pipe highlighted in the section's colour
+  | 'scope'
   | 'joint'
   | 'callout'
   // Design change (redline) markups
@@ -124,7 +126,7 @@ export type Markup = {
   /** 1-based page number in the drawing. */
   page: number;
   /**
-   * Symbols use one point; boundary, purgeRoute and newLine are polylines. A callout has
+   * Symbols use one point; boundary, purgeRoute, scope and newLine are polylines. A callout has
    * two: the arrow tip, then the top-left corner of its text box. A removal has two
    * opposite corners of its box.
    */
@@ -149,6 +151,11 @@ export type Markup = {
   highlight?: boolean;
   /** Valve, or double block and bleed (both block valves). */
   valvePosition?: ValvePosition;
+  /**
+   * Valve or double block and bleed: its line-up number (v12) when typed by the engineer or
+   * frozen when the pack was approved. Unset: numbered automatically in placement order.
+   */
+  lineupNo?: string;
   /** Valve only: new work, placed with the design change tools. Listed as a new valve and in the take-off. */
   isNew?: boolean;
   /**

@@ -6,6 +6,7 @@
 import type { JobCalc } from '@/calc';
 import { fmtNumber, fmtValue } from '@/lib/format';
 import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
+import { isLineupValve } from '@/markup/lineup';
 import { ISOLATION_TYPES, isolatedTieIn, newLineAt } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
 import { compareRevisions, firstRevision } from '@/model/revision';
@@ -147,7 +148,11 @@ const ITEM_LABELS: Partial<Record<MarkupType, string>> = {
   recorder: 'Recorder',
 };
 
-export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, today: Date): Lists {
+/**
+ * Every list for the job. lineup: each valve's line-up number (from the house practice);
+ * without it the line-up number column stays blank.
+ */
+export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, today: Date, lineup: Map<string, string> = new Map()): Lists {
   const sectionNps = (m: Markup) => {
     const s = job.sections.find((x) => x.id === m.sectionId);
     return s ? fmtValue(s.nps) : '';
@@ -181,6 +186,7 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
         tieInType: m.tieInType ?? '',
         line: m.line ?? '',
         text: m.text ?? '',
+        lineupNo: lineup.get(m.id) ?? '',
         ...derived,
       };
       const defaulted: Record<string, boolean> = {};
@@ -312,21 +318,24 @@ export function displayValue(col: ListColumn, row: ListRow, job: Job): string {
 }
 
 export type EditTarget =
-  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' | 'size' | 'tieInType' | 'line' | 'text' }
+  | { kind: 'markup'; field: 'tag' | 'sectionId' | 'notes' | 'valvePosition' | 'size' | 'tieInType' | 'line' | 'text' | 'lineupNo' }
   | { kind: 'list' }
   | null;
 
-type MarkupField = 'tag' | 'sectionId' | 'size' | 'tieInType' | 'line' | 'text';
-const MARKUP_FIELDS: readonly MarkupField[] = ['tag', 'sectionId', 'size', 'tieInType', 'line', 'text'];
+type MarkupField = 'tag' | 'sectionId' | 'size' | 'tieInType' | 'line' | 'text' | 'lineupNo';
+const MARKUP_FIELDS: readonly MarkupField[] = ['tag', 'sectionId', 'size', 'tieInType', 'line', 'text', 'lineupNo'];
 
 /**
- * Where an edit to a cell is written. Tag, section, notes, size, tie-in type and an
- * off-sheet connector's line and drawing are the markup's own fields, and a valve's (or
+ * Where an edit to a cell is written. Tag, section, notes, size, tie-in type, a valve's
+ * line-up number and an off-sheet connector's line and drawing are the markup's own
+ * fields, and a valve's (or
  * a double block and bleed's) test position is its state on the drawing, so those edit
  * the markup. Everything else goes to the per-job list store.
  */
 export function editTarget(listKey: ListKey, col: ListColumn, markup: Markup): EditTarget {
   if (col.source === 'derived') return null;
+  // Only valves have a line-up number; a vent or fill point row leaves it blank.
+  if (col.key === 'lineupNo' && !isLineupValve(markup)) return null;
   if (col.source === 'markup') {
     const field = col.key === 'section' ? 'sectionId' : col.key;
     return MARKUP_FIELDS.includes(field as MarkupField) ? { kind: 'markup', field: field as MarkupField } : { kind: 'markup', field: 'notes' };

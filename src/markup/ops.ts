@@ -7,13 +7,13 @@ import type { FittingKind, Markup, MarkupType, Point, ValvePosition } from '@/mo
 import { bounds, distanceToPolyline, roundPoint } from './geometry';
 import { retag } from './tags';
 
-export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute' | 'newLine'>;
+export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute' | 'scope' | 'newLine'>;
 /** Markups drawn from points clicked one after another: polylines, callouts and removal boxes. */
 export type DraftType = PolylineType | 'callout' | 'removal';
 export type SymbolType = Exclude<MarkupType, DraftType>;
 
 export const isPolylineType = (type: string): type is PolylineType =>
-  type === 'boundary' || type === 'purgeRoute' || type === 'newLine';
+  type === 'boundary' || type === 'purgeRoute' || type === 'scope' || type === 'newLine';
 export const isDraftType = (type: string): type is DraftType => isPolylineType(type) || type === 'callout' || type === 'removal';
 export const isSymbolType = (type: string): type is SymbolType => !isDraftType(type) && type !== 'select' && type !== 'pan';
 
@@ -149,6 +149,11 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('isolates' in patch && !patch.isolates) delete updated.isolates;
     if ('toPage' in patch && !patch.toPage) delete updated.toPage;
     if ('line' in patch && !patch.line?.trim()) delete updated.line;
+    if ('lineupNo' in patch) {
+      const no = patch.lineupNo?.trim();
+      if (no) updated.lineupNo = no;
+      else delete updated.lineupNo;
+    }
     if ('rotation' in patch && !patch.rotation) delete updated.rotation;
     return updated;
   });

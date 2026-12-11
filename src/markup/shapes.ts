@@ -7,8 +7,14 @@
 import type { FittingKind, Markup, Point, ValvePosition } from '@/model/types';
 import type { SymbolType } from './ops';
 
-/** markup: red (amber in SCADA); instrument: blue; sheet: the paper colour, white in print. */
-export type Ink = 'markup' | 'instrument' | 'sheet';
+/**
+ * markup: red (amber in SCADA); instrument: blue; sheet: the paper colour, white in print;
+ * open: green, for an open valve in the house colours; lineup: orange, the line-up number box.
+ */
+export type Ink = 'markup' | 'instrument' | 'sheet' | 'open' | 'lineup';
+
+/** House drawing style from Settings that changes how a symbol looks. */
+export type SymbolStyle = { /** Open valves green, closed red. Off: closed solid, open hollow. */ valveColours?: boolean };
 
 export type Prim =
   | { k: 'line'; a: Point; b: Point; w: number; ink: Ink; round?: boolean }
@@ -169,7 +175,8 @@ function fittingPrims(kind: FittingKind): Prim[] {
 }
 
 /** The symbol as primitives around (0, 0), before rotation. */
-export function symbolPrims(spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'fitting'>): Prim[] {
+export function symbolPrims(spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'fitting'>, style: SymbolStyle = {}): Prim[] {
+  const openInk: Ink = style.valveColours ? 'open' : 'sheet';
   switch (spec.type) {
     case 'blind':
       // Spectacle blind: solid blank on the line, open spacer ring beside it.
@@ -205,7 +212,7 @@ export function symbolPrims(spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'f
         ...(spec.type === 'recorder' ? [{ k: 'line' as const, a: P(-5.5, -9.6), b: P(5.5, -9.6), w: 1.2, ink: 'instrument' as const, round: true }] : []),
       ];
     case 'valve':
-      return bowtie(0, 0, 10, 6.5, isClosed(spec.valvePosition) ? 'markup' : 'sheet');
+      return bowtie(0, 0, 10, 6.5, isClosed(spec.valvePosition) ? 'markup' : openInk);
     case 'joint':
       return [
         { k: 'line', a: P(-2.6, -8), b: P(-2.6, 8), w: 2.2, ink: 'markup' },
@@ -217,13 +224,13 @@ export function symbolPrims(spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'f
       // Two block valves in a row with the bleed between them. Isolating (blocks closed)
       // the bleed is open to prove the isolation; with the blocks open it is shut.
       const closed = isClosed(spec.valvePosition);
-      const block: Ink = closed ? 'markup' : 'sheet';
+      const block: Ink = closed ? 'markup' : openInk;
       return [
         ...bowtie(-14, 0, 9, 6.5, block),
         ...bowtie(14, 0, 9, 6.5, block),
         { k: 'line', a: P(-5, 0), b: P(5, 0), w: 1.5, ink: 'markup' },
         { k: 'line', a: P(0, 0), b: P(0, 7), w: 1.3, ink: 'markup' },
-        ...bowtieUpright(0, 11, 4, 3.5, closed ? 'sheet' : 'markup'),
+        ...bowtieUpright(0, 11, 4, 3.5, closed ? openInk : 'markup'),
         { k: 'line', a: P(0, 15), b: P(0, 19.5), w: 1.3, ink: 'markup' },
       ];
     }
@@ -354,3 +361,21 @@ export function symbolTexts(m: SymbolSpec): SymbolText[] {
   }
 }
 
+
+/** A box with text in it, relative to a symbol's anchor before scaling. */
+export type Badge = { box: Box; text: SymbolText };
+
+/**
+ * A valve's line-up number (v12) in a small box on the pipe just before the valve, clear of
+ * its tag and position labels: blue number, orange box, as the engineers mark them.
+ */
+export function lineupBadge(m: Pick<SymbolSpec, 'type' | 'rotation' | 'fitting'>, no: string, size = 7): Badge {
+  const [x] = rotatedBox(m.type, m.rotation ?? 0, 1, m.fitting);
+  const w = Math.round((no.length * size * 0.62 + 4) * 10) / 10;
+  const h = size + 3;
+  const right = x - 2;
+  return {
+    box: [right - w, -h / 2, w, h],
+    text: { text: no, x: right - w / 2, y: size * 0.36, size, anchor: 'middle', ink: 'instrument', halo: false, weight: 700 },
+  };
+}

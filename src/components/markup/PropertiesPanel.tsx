@@ -1,15 +1,19 @@
-import { Check, CircleAlert, CircleCheck, FileText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
+import { Check, CircleAlert, CircleCheck, FileText, MessageSquarePlus, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
 import { ISOLATION_TYPES, groupByType, isDesignChangeType, isPolylineType, isRotatable, isolatedTieIn, rotationPeriod } from '@/markup/ops';
 import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
 import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
+import { jobLineupNumbers, lineupFrozen } from '@/markup/lineup';
 import { removalBox } from '@/markup/symbols';
 import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPES, TIE_IN_TYPE_LABELS, VALVE_POSITION_LABELS } from '@/model/options';
 import type { FittingKind, Job, Markup, MarkupType, TieInType, ValvePosition } from '@/model/types';
+import { houseCallout } from '@/rules/housePractice';
+import { useJobListFields } from '@/store/listStore';
+import { useHousePractice } from '@/store/settingsStore';
 import { Button, IconButton } from '../ui/Button';
 import { TONE_CLASSES } from '../ui/tone';
-import { clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
+import { addCalloutFor, clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
 import { acceptDraft } from './aiActions';
 import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
 import { useStudio } from './studioStore';
@@ -263,6 +267,53 @@ function IsolatesField({ job, markup }: { job: Job; markup: Markup }) {
   );
 }
 
+/** The note this point gets the house way ("Install a spade SP3"), added in one click. */
+function HouseCalloutField({ job, markup }: { job: Job; markup: Markup }) {
+  const hp = useHousePractice();
+  const fields = useJobListFields(job.id);
+  const text = houseCallout(hp, markup, { medium: job.medium, blindType: fields[markup.id]?.blindType });
+  if (!text) return null;
+  const onDrawing = job.markups.some((m) => m.type === 'callout' && m.page === markup.page && m.text?.trim() === text);
+  return (
+    <Field label="House callout">
+      <p className="text-xs text-ink" data-testid="house-callout">
+        {text}
+      </p>
+      <Button size="sm" className="mt-1.5" disabled={onDrawing} onClick={() => addCalloutFor(job.id, markup.id, text)}>
+        <MessageSquarePlus size={13} />
+        {onDrawing ? 'On the drawing' : 'Add house callout'}
+      </Button>
+    </Field>
+  );
+}
+
+/** A valve's line-up number: automatic until typed, frozen when the pack is approved. */
+function LineupField({ job, markup }: { job: Job; markup: Markup }) {
+  const hp = useHousePractice();
+  const auto = jobLineupNumbers(job, { prefix: hp.lineupPrefix, lateSuffix: hp.lateSuffix }).get(markup.id) ?? '';
+  const frozen = lineupFrozen(job);
+  const fixed = Boolean(markup.lineupNo);
+  return (
+    <Field label="Line-up no." htmlFor="markup-lineup">
+      <CommitInput
+        id="markup-lineup"
+        value={markup.lineupNo ?? auto}
+        onCommit={(lineupNo) => updateSelected(job.id, { lineupNo: lineupNo === auto && !fixed ? undefined : lineupNo })}
+        className="font-mono"
+      />
+      <p className="mt-1.5 text-xs text-muted" data-testid="lineup-hint">
+        {fixed && frozen
+          ? 'Frozen with the approved pack, so the issued line-up still reads true.'
+          : fixed
+            ? 'Typed number, kept when others renumber.'
+            : frozen
+              ? 'Added after the pack was approved, so it takes the nearest valve number with a letter.'
+              : 'Numbered in placement order across every sheet. Frozen when the pack is approved.'}
+      </p>
+    </Field>
+  );
+}
+
 function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
   const select = useStudio((s) => s.select);
   const isLine = isPolylineType(markup.type);
@@ -398,6 +449,9 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
           )}
         </p>
       </Field>
+
+      {hasValves && <LineupField job={job} markup={markup} />}
+      <HouseCalloutField job={job} markup={markup} />
 
       {hasValves && (
         <Field label={markup.type === 'dbb' ? 'Block valves' : 'Valve position'}>

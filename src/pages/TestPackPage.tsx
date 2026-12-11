@@ -13,7 +13,7 @@ import { useCurrentJob } from '@/hooks/useCurrentJob';
 import { renderThumbnails } from '@/pdf/pdf';
 import type { TestPack } from '@/testpack/buildTestPack';
 import { useJobListFields } from '@/store/listStore';
-import { useRules, useTitleBlock } from '@/store/settingsStore';
+import { useHousePractice, useRules, useTitleBlock } from '@/store/settingsStore';
 
 type Generated = { pack: TestPack; url: string; thumbs: string[]; inputs: unknown[] };
 
@@ -38,6 +38,7 @@ export function TestPackPage() {
   const job = useCurrentJob();
   const rules = useRules();
   const titleBlock = useTitleBlock();
+  const housePractice = useHousePractice();
   const listFields = useJobListFields(job.id);
   const calc = useMemo(() => calculateJob(job, rules), [job, rules]);
   const [generated, setGenerated] = useState<Generated | null>(null);
@@ -45,7 +46,7 @@ export function TestPackPage() {
   const [error, setError] = useState<string | null>(null);
   const urlRef = useRef<string | null>(null);
 
-  const inputs = [job, rules, titleBlock, listFields];
+  const inputs = [job, rules, titleBlock, listFields, housePractice];
   const outdated = generated !== null && generated.inputs.some((v, i) => v !== inputs[i]);
 
   const generate = async (download: boolean) => {
@@ -53,7 +54,7 @@ export function TestPackPage() {
     setError(null);
     try {
       const { buildTestPack } = await import('@/testpack/buildTestPack');
-      const pack = await buildTestPack({ job, rules, listFields, titleBlock, generatedAt: new Date() });
+      const pack = await buildTestPack({ job, rules, listFields, titleBlock, housePractice, generatedAt: new Date() });
       const blob = new Blob([new Uint8Array(pack.bytes)], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);

@@ -2,10 +2,11 @@
  * SVG overlay on the PDF page. Its viewBox is the page size in PDF points, so
  * markups are stored and drawn in points and stay put at any zoom.
  */
-import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useMemo, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import type { DrawingText } from '@/markup/drawingText';
 import { calloutLayout } from '@/markup/callout';
+import { houseStyle, scopeColourFor } from '@/markup/houseStyle';
 import { checkOffSheet, isSheetProblem } from '@/markup/crossSheet';
 import { type SymbolSpec, symbolTexts } from '@/markup/shapes';
 import { clampPoint, cloudPath, polylinePath } from '@/markup/geometry';
@@ -27,8 +28,9 @@ import { revisionMarks } from '@/model/revision';
 import type { Job, Markup, Point } from '@/model/types';
 import type { PageSize } from '@/pdf/usePdf';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
-import { drawingTagForValve, finishDraft, placeSymbol } from './actions';
-import { CalloutGlyph, MarkupGlyph, NewLineGlyph, PurgeRouteGlyph, RemovalGlyph, SymbolGlyph } from './MarkupGlyph';
+import { useHousePractice } from '@/store/settingsStore';
+import { drawingTagForValve, finishDraft, placeSymbol, sectionForNewMarkups } from './actions';
+import { CalloutGlyph, MarkupGlyph, NewLineGlyph, PurgeRouteGlyph, RemovalGlyph, ScopeGlyph, SymbolGlyph } from './MarkupGlyph';
 import { useStudio } from './studioStore';
 
 type Drag = { kind: 'move' | 'vertex'; id: string; index: number; origin: Point; delta: Point; moved: boolean };
@@ -143,6 +145,8 @@ export function MarkupOverlay({
   const pageNumber = useStudio((s) => s.pageNumber);
   const fittingKind = useStudio((s) => s.fittingKind);
   const commit = useMarkupHistory((s) => s.commit);
+  const housePractice = useHousePractice();
+  const house = useMemo(() => houseStyle(job, housePractice), [job, housePractice]);
 
   const [drag, setDrag] = useState<Drag | null>(null);
   const [panning, setPanning] = useState(false);
@@ -363,7 +367,8 @@ export function MarkupOverlay({
 
   const cursorStyle = panning ? 'grabbing' : panMode ? 'grab' : placingSymbol || drawingLine ? 'crosshair' : 'default';
   const removals = pageMarkups.filter((m) => m.type === 'removal');
-  const lines = pageMarkups.filter((m) => isPolylineType(m.type));
+  // Scope highlights first, so the other lines and every symbol show over the band.
+  const lines = [...pageMarkups.filter((m) => m.type === 'scope'), ...pageMarkups.filter((m) => isPolylineType(m.type) && m.type !== 'scope')];
   const symbols = pageMarkups.filter((m) => isSymbolType(m.type));
   const callouts = pageMarkups.filter((m) => m.type === 'callout');
 
@@ -418,7 +423,7 @@ export function MarkupOverlay({
         )}
 
         <g pointerEvents="none">
-          <MarkupGlyph markup={m} sectionName={m.sectionId ? sectionNames.get(m.sectionId) : undefined} scale={scale} />
+          <MarkupGlyph markup={m} sectionName={m.sectionId ? sectionNames.get(m.sectionId) : undefined} scale={scale} house={house} />
         </g>
         {m.aiDraft && <DraftOutline markup={m} px={px} scale={scale} />}
         {sheetProblems.has(m.id) && <SheetCheckOutline markup={m} px={px} scale={scale} />}
@@ -458,7 +463,7 @@ export function MarkupOverlay({
     const spec = { type: tool, tag, valvePosition: 'closed' as const, ...(tool === 'fitting' ? { fitting: fittingKind } : {}) };
     ghost = (
       <g opacity={0.5} pointerEvents="none">
-        <SymbolGlyph spec={spec} point={cursor} scale={scale} />
+        <SymbolGlyph spec={spec} point={cursor} scale={scale} style={{ valveColours: house.valveColours }} />
       </g>
     );
   }
@@ -477,6 +482,8 @@ export function MarkupOverlay({
           <g opacity={0.8}>
             <RemovalGlyph points={pts} scale={scale} />
           </g>
+        ) : tool === 'scope' ? (
+          <ScopeGlyph points={pts} colour={scopeColourFor(house, sectionForNewMarkups(job, useStudio.getState().newSectionId))} scale={scale} />
         ) : tool === 'newLine' ? (
           <g opacity={0.8}>
             <NewLineGlyph points={pts} scale={scale} />

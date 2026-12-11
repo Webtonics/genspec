@@ -1,13 +1,17 @@
 import { Check, LoaderCircle, Shapes, Trash, Undo2, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { calculateJob } from '@/calc';
 import { useCoarsePointer } from '@/hooks/useMediaQuery';
 import { bounds } from '@/markup/geometry';
+import { houseStyle, scopeLegend } from '@/markup/houseStyle';
 import { isDraftType } from '@/markup/ops';
 import { pageTurn } from '@/markup/sheet';
 import { cx } from '@/lib/cx';
+import { fmtNumber } from '@/lib/format';
 import { FITTING_KINDS, FITTING_LABELS, MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, MarkupType } from '@/model/types';
 import { usePdfDocument, usePdfPage } from '@/pdf/usePdf';
+import { useHousePractice, useRules } from '@/store/settingsStore';
 import { Button, IconButton } from '../ui/Button';
 import { deleteSelected, finishDraft } from './actions';
 import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
@@ -207,6 +211,7 @@ function LocatePulse({ x, y, label }: { x: number; y: number; label: string }) {
 const LEGEND_LABELS: Record<MarkupType, string> = {
   boundary: 'Boundary',
   purgeRoute: 'Purge route',
+  scope: 'Scope',
   blind: 'Blind',
   vent: 'Vent',
   drain: 'Drain',
@@ -235,6 +240,13 @@ function MarkupLegend({ job }: { job: Job }) {
   // The tools on show, then anything else already on the job.
   const shown = setMarkupTypes(toolSet);
   const legendTypes = [...shown, ...setMarkupTypes(toolSet === 'test' ? 'change' : 'test').filter((t) => !shown.includes(t) && counts.has(t))];
+  // Each highlighted test pack with its colour and calculated test pressure, as the test pack prints it.
+  const rules = useRules();
+  const housePractice = useHousePractice();
+  const scopes = useMemo(
+    () => scopeLegend(job, job.markups, calculateJob(job, rules), houseStyle(job, housePractice)),
+    [job, rules, housePractice],
+  );
 
   if (!show) {
     return (
@@ -276,6 +288,22 @@ function MarkupLegend({ job }: { job: Job }) {
           );
         })}
       </ul>
+      {scopes.length > 0 && (
+        <div className="border-t border-line px-2.5 py-2" data-testid="scope-legend">
+          <div className="mb-1 text-[10px] font-semibold tracking-wider text-muted uppercase">Test packs</div>
+          <ul className="space-y-1">
+            {scopes.map((s) => (
+              <li key={s.sectionId ?? 'none'} className="flex items-center gap-1.5 text-[11px] text-ink">
+                <span className="h-2.5 w-4 shrink-0 rounded-sm" style={{ background: s.colour, opacity: 0.75 }} />
+                <span className="font-semibold">{s.name}</span>
+                <span className="ml-auto text-muted tabular-nums">
+                  {s.highPointBarg !== undefined ? `test ${fmtNumber(s.highPointBarg, 2)} barg` : 'not calculated'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

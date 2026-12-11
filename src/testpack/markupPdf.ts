@@ -17,12 +17,19 @@ import {
 import { calloutLayout } from '@/markup/callout';
 import { cloudPath, polylinePath, pointAlong } from '@/markup/geometry';
 import { type SymbolType, isSymbolType } from '@/markup/ops';
-import { type Ink, type Prim, symbolPrims, symbolTexts } from '@/markup/shapes';
+import { type HouseStyle, PLAIN_STYLE, SCOPE_WIDTH, scopeColourFor } from '@/markup/houseStyle';
+import { type Ink, type Prim, lineupBadge, symbolPrims, symbolTexts } from '@/markup/shapes';
 import { newLineLabel, removalBox, removalHatch, removalLabel, revisionCloudCorners } from '@/markup/symbols';
 import type { Markup, Point } from '@/model/types';
-import { COLORS, type Canvas } from './pdfKit';
+import { COLORS, type Canvas, hex } from './pdfKit';
 
-const INK: Record<Ink, Color> = { markup: COLORS.markup, instrument: COLORS.instrument, sheet: COLORS.white };
+const INK: Record<Ink, Color> = {
+  markup: COLORS.markup,
+  instrument: COLORS.instrument,
+  sheet: COLORS.white,
+  open: COLORS.valveOpen,
+  lineup: COLORS.lineup,
+};
 
 /**
  * Text with a white halo so it reads over the drawing's linework: one pass drawn
@@ -67,9 +74,15 @@ function drawPrims(cv: Canvas, prims: Prim[], at: Point, rotation: number, scale
   }
 }
 
-/** A symbol with its texts: shape scaled and rotated, texts scaled and kept upright. */
-function drawSymbol(cv: Canvas, m: Markup & { type: SymbolType }, at: Point, scale = 1) {
-  drawPrims(cv, symbolPrims(m), at, m.rotation ?? 0, scale);
+/** A symbol with its texts: shape scaled and rotated, texts scaled and kept upright. A valve gets its line-up number. */
+function drawSymbol(cv: Canvas, m: Markup & { type: SymbolType }, at: Point, scale = 1, house: HouseStyle = PLAIN_STYLE) {
+  drawPrims(cv, symbolPrims(m, { valveColours: house.valveColours }), at, m.rotation ?? 0, scale);
+  const no = house.lineup.get(m.id);
+  if (no) {
+    const { box, text } = lineupBadge(m, no);
+    cv.rect(at.x + box[0] * scale, at.y + box[1] * scale, box[2] * scale, box[3] * scale, { fill: COLORS.white, stroke: COLORS.lineup, width: 1.1 * scale });
+    cv.text(text.text, at.x + text.x * scale, at.y + text.y * scale, { size: text.size * scale, font: 'bold', color: INK[text.ink], align: 'center' });
+  }
   for (const t of symbolTexts(m)) {
     const x = at.x + t.x * scale;
     const y = at.y + t.y * scale;
@@ -152,19 +165,27 @@ function drawRemoval(cv: Canvas, m: Markup, origin: Point, scale = 1) {
 
 const isSymbolMarkup = (m: Markup): m is Markup & { type: SymbolType } => isSymbolType(m.type);
 
+/** Test pack scope: a translucent band along the pipe in the section's colour. */
+function drawScope(cv: Canvas, m: Markup, origin: Point, colour: string, scale = 1) {
+  if (m.points.length < 2) return;
+  cv.path(polylinePath(m.points), origin.x, origin.y, { stroke: hex(colour), width: SCOPE_WIDTH * scale, strokeOpacity: 0.5, round: true });
+}
+
 /**
  * Draw markups whose page coordinates (points from the drawing's top-left) are
- * placed at `origin` on the canvas. Removal boxes go at the bottom, then lines, then
- * symbols, with callouts on top, as in the studio. scale is the drawing's symbol size.
+ * placed at `origin` on the canvas. Scope highlights go at the bottom, then removal
+ * boxes, lines and symbols, with callouts on top, as in the studio. scale is the
+ * drawing's symbol size.
  */
-export function drawMarkups(cv: Canvas, markups: Markup[], origin: Point, sectionNames: Map<string, string>, scale = 1) {
+export function drawMarkups(cv: Canvas, markups: Markup[], origin: Point, sectionNames: Map<string, string>, scale = 1, house: HouseStyle = PLAIN_STYLE) {
+  for (const m of markups) if (m.type === 'scope') drawScope(cv, m, origin, scopeColourFor(house, m.sectionId), scale);
   for (const m of markups) if (m.type === 'removal') drawRemoval(cv, m, origin, scale);
   for (const m of markups) {
     if (m.type === 'newLine') drawNewLine(cv, m, origin, scale);
     else if (m.type === 'boundary') drawBoundary(cv, m, origin, m.sectionId ? sectionNames.get(m.sectionId) : undefined, scale);
     else if (m.type === 'purgeRoute') drawPurgeRoute(cv, m, origin, scale);
   }
-  for (const m of markups.filter(isSymbolMarkup)) drawSymbol(cv, m, { x: origin.x + m.points[0].x, y: origin.y + m.points[0].y }, scale);
+  for (const m of markups.filter(isSymbolMarkup)) drawSymbol(cv, m, { x: origin.x + m.points[0].x, y: origin.y + m.points[0].y }, scale, house);
   for (const m of markups) if (m.type === 'callout') drawCallout(cv, m, origin, scale);
 }
 

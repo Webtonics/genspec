@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { NitrogenRulesCard, PressureRulesCard, PumpPresetsCard, TestCodeRulesCard } from '@/components/settings/RuleCards';
+import { HousePracticeCard } from '@/components/settings/HousePracticeCard';
 import { TitleBlockCard } from '@/components/settings/TitleBlockCard';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, Page, PageHeader } from '@/components/ui/Page';
@@ -42,6 +43,7 @@ export function SettingsPage() {
         </div>
         <PumpPresetsCard />
         <TitleBlockCard />
+        <HousePracticeCard />
         <Card>
           <CardHeader
             title="Demo data"

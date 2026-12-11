@@ -7,7 +7,8 @@ import type { ReactNode } from 'react';
 import { CALLOUT_FONT, calloutLayout } from '@/markup/callout';
 import { cloudPath, polylinePath, pointAlong } from '@/markup/geometry';
 import { type SymbolType, isSymbolType } from '@/markup/ops';
-import { type Ink, type Prim, type SymbolSpec, symbolBox, symbolPrims, symbolTexts } from '@/markup/shapes';
+import { type HouseStyle, PLAIN_STYLE, SCOPE_WIDTH, scopeColourFor } from '@/markup/houseStyle';
+import { type Ink, type Prim, type SymbolSpec, type SymbolStyle, lineupBadge, symbolBox, symbolPrims, symbolTexts } from '@/markup/shapes';
 import { newLineLabel, positionAbbrev, removalBox, removalHatch, removalLabel } from '@/markup/symbols';
 import type { FittingKind, Markup, MarkupType, Point } from '@/model/types';
 
@@ -47,8 +48,20 @@ export function TagText({
   );
 }
 
-const FILL: Record<Ink, string> = { markup: 'fill-markup', instrument: 'fill-instrument', sheet: 'fill-sheet' };
-const STROKE: Record<Ink, string> = { markup: 'stroke-markup', instrument: 'stroke-instrument', sheet: 'stroke-sheet' };
+const FILL: Record<Ink, string> = {
+  markup: 'fill-markup',
+  instrument: 'fill-instrument',
+  sheet: 'fill-sheet',
+  open: 'fill-valve-open',
+  lineup: 'fill-lineup',
+};
+const STROKE: Record<Ink, string> = {
+  markup: 'stroke-markup',
+  instrument: 'stroke-instrument',
+  sheet: 'stroke-sheet',
+  open: 'stroke-valve-open',
+  lineup: 'stroke-lineup',
+};
 
 /** One shape primitive in theme colours. */
 function PrimShape({ prim }: { prim: Prim }) {
@@ -79,10 +92,10 @@ function PrimShape({ prim }: { prim: Prim }) {
 }
 
 /** The symbol itself, centred on (0, 0), before rotation. Shared with the PDF export through symbolPrims. */
-export function SymbolShape({ spec }: { spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'fitting'> }) {
+export function SymbolShape({ spec, style }: { spec: Pick<SymbolSpec, 'type' | 'valvePosition' | 'fitting'>; style?: SymbolStyle }) {
   return (
     <>
-      {symbolPrims(spec).map((prim, i) => (
+      {symbolPrims(spec, style).map((prim, i) => (
         <PrimShape key={i} prim={prim} />
       ))}
     </>
@@ -95,6 +108,8 @@ export function SymbolGlyph({
   point,
   showLabel = true,
   scale = 1,
+  style,
+  lineupNo,
   children,
 }: {
   spec: SymbolSpec;
@@ -102,17 +117,38 @@ export function SymbolGlyph({
   showLabel?: boolean;
   /** The drawing's symbol size: symbol and labels together. */
   scale?: number;
+  /** House drawing style, such as green open valves. */
+  style?: SymbolStyle;
+  /** A valve's line-up number, boxed beside it. */
+  lineupNo?: string;
   /** Extra layers drawn under the symbol, e.g. hover and selection. */
   children?: ReactNode;
 }) {
   const rotation = spec.rotation ?? 0;
   const texts = symbolTexts(spec).filter((t) => showLabel || !t.halo);
+  const badge = lineupNo && showLabel ? lineupBadge(spec, lineupNo) : null;
   return (
     <g transform={`translate(${point.x} ${point.y})${scale !== 1 ? ` scale(${scale})` : ''}`}>
       {children}
       <g transform={rotation ? `rotate(${rotation})` : undefined}>
-        <SymbolShape spec={spec} />
+        <SymbolShape spec={spec} style={style} />
       </g>
+      {badge && (
+        <g data-lineup-no={lineupNo}>
+          <rect x={badge.box[0]} y={badge.box[1]} width={badge.box[2]} height={badge.box[3]} rx={1.5} className="fill-sheet stroke-lineup" strokeWidth={1.1} />
+          <text
+            x={badge.text.x}
+            y={badge.text.y}
+            textAnchor="middle"
+            fontSize={badge.text.size}
+            fontWeight={badge.text.weight}
+            className={FILL[badge.text.ink]}
+            style={{ userSelect: 'none' }}
+          >
+            {badge.text.text}
+          </text>
+        </g>
+      )}
       {texts.map((t, i) =>
         t.halo ? (
           <TagText key={i} x={t.x} y={t.y} anchor={t.anchor} size={t.size} className={FILL[t.ink]}>
@@ -156,6 +192,22 @@ export function BoundaryGlyph({ points, label, scale = 1 }: { points: Point[]; l
         </TagText>
       )}
     </g>
+  );
+}
+
+/** Test pack scope: a translucent highlighter band along the pipe, in the section's colour. */
+export function ScopeGlyph({ points, colour, scale = 1 }: { points: Point[]; colour: string; scale?: number }) {
+  return (
+    <path
+      d={polylinePath(points)}
+      fill="none"
+      stroke={colour}
+      strokeOpacity={0.5}
+      strokeWidth={SCOPE_WIDTH * scale}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      data-scope-colour={colour}
+    />
   );
 }
 
@@ -306,6 +358,14 @@ export function MarkupIcon({ type, fitting, className = 'size-6' }: { type: Mark
       </svg>
     );
   }
+  if (type === 'scope') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden>
+        <path d="M 4 24 L 14 24 L 14 9 L 28 9" fill="none" className="stroke-sheet-line" strokeWidth={1.4} />
+        <path d="M 4 24 L 14 24 L 14 9 L 28 9" fill="none" stroke="#C0FF00" strokeOpacity={0.75} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   if (type === 'purgeRoute') {
     const d = 'M 4 25 L 13 12 L 26 12';
     return (
@@ -344,14 +404,33 @@ export function MarkupIcon({ type, fitting, className = 'size-6' }: { type: Mark
 /** Markup ready to draw: symbol, line, removal box or callout, at the drawing's symbol size. */
 const isSymbolMarkup = (m: Markup): m is Markup & { type: SymbolType } => isSymbolType(m.type);
 
-export function MarkupGlyph({ markup, sectionName, scale = 1 }: { markup: Markup; sectionName?: string; scale?: number }) {
+export function MarkupGlyph({
+  markup,
+  sectionName,
+  scale = 1,
+  house = PLAIN_STYLE,
+}: {
+  markup: Markup;
+  sectionName?: string;
+  scale?: number;
+  house?: HouseStyle;
+}) {
   if (markup.type === 'boundary') {
     return <BoundaryGlyph points={markup.points} label={sectionName ? `${markup.tag} · ${sectionName}` : markup.tag} scale={scale} />;
   }
   if (markup.type === 'purgeRoute') return <PurgeRouteGlyph points={markup.points} label={markup.tag} scale={scale} />;
+  if (markup.type === 'scope') return <ScopeGlyph points={markup.points} colour={scopeColourFor(house, markup.sectionId)} scale={scale} />;
   if (markup.type === 'newLine') return <NewLineGlyph points={markup.points} label={newLineLabel(markup)} scale={scale} />;
   if (markup.type === 'removal') return <RemovalGlyph points={markup.points} label={removalLabel(markup)} scale={scale} />;
   if (markup.type === 'callout') return <CalloutGlyph points={markup.points} text={markup.text} highlight={markup.highlight} scale={scale} />;
   if (!isSymbolMarkup(markup)) return null;
-  return <SymbolGlyph spec={markup} point={markup.points[0]} scale={scale} />;
+  return (
+    <SymbolGlyph
+      spec={markup}
+      point={markup.points[0]}
+      scale={scale}
+      style={{ valveColours: house.valveColours }}
+      lineupNo={house.lineup.get(markup.id)}
+    />
+  );
 }

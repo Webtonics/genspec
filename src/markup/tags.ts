@@ -1,10 +1,25 @@
 import type { Markup, MarkupType } from '@/model/types';
 
+/** Spades and blinds share one series. B by default; the house practice may set another (SP). */
+let isolationPrefix = 'B';
+
+/**
+ * Sets the prefix spades and blinds are numbered with (blank gives B). Returns whether it
+ * changed, so the caller knows to renumber. Tags typed by hand are never touched.
+ */
+export function setIsolationPrefix(prefix: string): boolean {
+  const next = prefix.trim() || 'B';
+  if (next === isolationPrefix) return false;
+  isolationPrefix = next;
+  return true;
+}
+
 /** Auto tag formats per type, from CLAUDE.md: B1, V1, D1, F1, PI-101, PR-101, MV-1, J-001. Design change items follow. */
 const FORMATS: Record<MarkupType, (n: number) => string> = {
   boundary: (n) => `TL-${n}`,
   purgeRoute: (n) => `PRG-${n}`,
-  blind: (n) => `B${n}`,
+  scope: (n) => `SC-${n}`,
+  blind: (n) => `${isolationPrefix}${n}`,
   vent: (n) => `V${n}`,
   drain: (n) => `D${n}`,
   fill: (n) => `F${n}`,

@@ -23,6 +23,8 @@ import { prepareSheets, rotatedPlacement } from './drawingSource';
 import { drawMarkups, haloText, revisionMark, revisionTriangle } from './markupPdf';
 import { COLORS, Canvas, type Fonts, hex } from './pdfKit';
 import { cloudPath } from '@/markup/geometry';
+import { type HouseStyle, PLAIN_STYLE, houseStyle, scopeLegend } from '@/markup/houseStyle';
+import type { HousePractice } from '@/rules/housePractice';
 import { symbolScale } from '@/markup/sheet';
 
 export type TestPackInput = {
@@ -30,6 +32,8 @@ export type TestPackInput = {
   rules: RuleSet;
   listFields: FieldsByMarkup;
   titleBlock: TitleBlockSettings;
+  /** House drawing practice (valve colours, line-up numbers, scope colours). Unset: plain markups. */
+  housePractice?: HousePractice;
   generatedAt: Date;
 };
 
@@ -67,6 +71,7 @@ class PackBuilder {
   readonly calc: JobCalc;
   readonly docNo: string;
   readonly approved: boolean;
+  readonly house: HouseStyle;
   readonly metas: PageMeta[] = [];
   readonly parts: TestPackPart[] = [];
   private partStart = 0;
@@ -79,6 +84,7 @@ class PackBuilder {
     this.calc = calculateJob(input.job, input.rules);
     this.docNo = documentNumber(input.titleBlock.documentFormat, input.job.jobNo, 'TP', 1);
     this.approved = input.job.status === 'APPROVED';
+    this.house = input.housePractice ? houseStyle(input.job, input.housePractice) : PLAIN_STYLE;
   }
 
   get job() {
@@ -421,7 +427,7 @@ class PackBuilder {
       page.drawPage(emb, { x: at.x, y: BAND + at.y, rotate: degrees(at.rotate) });
       const cv = new Canvas(page, this.fonts);
       const pageMarkups = job.markups.filter((m) => m.page === i + 1);
-      drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames, scale);
+      drawMarkups(cv, pageMarkups, { x: 0, y: 0 }, sectionNames, scale, this.house);
       // Revision triangles on markups added after the first issue, clouded while their revision is current.
       for (const mark of marks) {
         const m = pageMarkups.find((x) => x.id === mark.markupId);
@@ -444,15 +450,22 @@ class PackBuilder {
     cv.text('GENSPEC MARKUP LAYER', lx + 8, ly + 12, { size: 7.5, font: 'bold' });
     const counts = new Map<MarkupType, number>();
     for (const m of pageMarkups) counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
+    // Scope highlights are keyed per test pack, with the calculated test pressure.
+    counts.delete('scope');
+    const scopes = scopeLegend(job, pageMarkups, this.calc, this.house);
     const types = [...counts.keys()];
-    if (types.length === 0) {
+    if (types.length === 0 && scopes.length === 0) {
       cv.text('No markups on this page.', lx + 8, ly + 30, { size: 7.5, color: COLORS.muted });
     }
-    types.forEach((t, k) => {
-      const col = Math.floor(k / 4);
-      const row = k % 4;
-      const ex = lx + 8 + col * (lw / 3);
-      const ey = ly + 26 + row * 11.5;
+    const cell = (k: number) => ({ ex: lx + 8 + Math.floor(k / 4) * (lw / 3), ey: ly + 26 + (k % 4) * 11.5 });
+    scopes.forEach((s, k) => {
+      const { ex, ey } = cell(k);
+      cv.rect(ex, ey - 6.5, 12, 7, { fill: hex(s.colour), opacity: 0.6 });
+      const pressure = s.highPointBarg !== undefined ? `test ${fmtNumber(s.highPointBarg, 2)} barg at high point` : 'test pressure not calculated';
+      cv.text(`${s.name}: ${pressure}`, ex + 16, ey, { size: 7, font: 'bold', maxWidth: lw / 3 - 22 });
+    });
+    types.forEach((t, i) => {
+      const { ex, ey } = cell(scopes.length + i);
       cv.rect(ex, ey - 6, 8, 6, t === 'gauge' || t === 'recorder' ? { fill: COLORS.instrument } : { fill: COLORS.markup });
       cv.text(`${MARKUP_TYPE_LABELS[t]} (${counts.get(t)})`, ex + 12, ey, { size: 7, maxWidth: lw / 3 - 18 });
     });
@@ -619,7 +632,7 @@ class PackBuilder {
 
   listPages() {
     const { job } = this;
-    const lists = buildLists(job, this.input.listFields, this.calc, this.input.generatedAt);
+    const lists = buildLists(job, this.input.listFields, this.calc, this.input.generatedAt, this.house.lineup);
     for (const def of LIST_DEFS) {
       const rows = lists[def.key];
       // Design change lists join the pack only when the drawing has a redline on it.

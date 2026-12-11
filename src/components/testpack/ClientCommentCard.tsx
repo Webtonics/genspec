@@ -34,7 +34,7 @@ export function ClientCommentCard({ job }: { job: Job }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={3}
-          placeholder="e.g. Move B1 to the upstream flange of MV-101."
+          placeholder="e.g. Move SP1 to the upstream flange of MV-101."
           aria-label="Client comment"
           className={`${control} resize-y py-2 leading-snug`}
         />

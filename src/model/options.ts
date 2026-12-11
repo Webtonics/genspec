@@ -38,6 +38,7 @@ export const MARKUP_TYPE_LABELS: Record<MarkupType, string> = {
   recorder: 'Pressure recorder',
   valve: 'Valve',
   purgeRoute: 'Purge route',
+  scope: 'Test pack scope',
   joint: 'Flanged joint',
   callout: 'Note callout',
   newLine: 'New pipe',

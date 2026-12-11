@@ -17,7 +17,7 @@ import {
   rotationPeriod,
   updateMarkup,
 } from '@/markup/ops';
-import { pageTurn, turnMarkups, withPageTurn } from '@/markup/sheet';
+import { pageTurn, symbolScale, turnMarkups, withPageTurn } from '@/markup/sheet';
 import { revisionStamp } from '@/model/revision';
 import type { Job, Point } from '@/model/types';
 import { loadPdf, pageViewport } from '@/pdf/pdf';
@@ -153,6 +153,27 @@ export function rotateSelected(jobId: string) {
   const markup = job?.markups.find((m) => m.id === id);
   if (!job || !markup || !isRotatable(markup.type)) return;
   commit(jobId, updateMarkup(job.markups, markup.id, { rotation: nextRotation(markup.rotation, rotationPeriod(markup)) }));
+}
+
+/**
+ * A note callout beside a point, worded the house way ("Install a spade SP3"): its leader
+ * points at the point, the note sits up and to the right. Selected, so it can be moved.
+ */
+export function addCalloutFor(jobId: string, markupId: string, text: string) {
+  const job = getJob(jobId);
+  const target = job?.markups.find((m) => m.id === markupId);
+  if (!job || !target) return;
+  const p = target.points[0];
+  const s = symbolScale(job.drawing);
+  const { markups, markup } = createMarkup(job.markups, {
+    type: 'callout',
+    page: target.page,
+    points: [p, { x: p.x + 34 * s, y: Math.max(4, p.y - 52 * s) }],
+    text,
+    rev: revisionStamp(job),
+  });
+  commit(jobId, markups);
+  useStudio.getState().select(markup.id);
 }
 
 export function clearAllMarkups(jobId: string) {

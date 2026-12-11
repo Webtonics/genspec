@@ -6,6 +6,7 @@ import { turnMarkups, withPageTurn } from '@/markup/sheet';
 import { makeDemoJobs } from '@/model/seed';
 import type { Job, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
 import { makeDefaultRules } from '@/rules';
+import { makeDefaultHousePractice } from '@/rules/housePractice';
 import { DEFAULT_TITLE_BLOCK } from '@/rules/titleBlock';
 import { type TestPack, buildTestPack } from './buildTestPack';
 import { winAnsi } from './pdfKit';
@@ -283,6 +284,36 @@ describe('a test that spans both sheets of the drawing', () => {
     // The client's sheet 2, with its own off-page connector back to sheet 1.
     expect(texts[2]).toContain('FROM R-101');
     expect(texts[2]).toContain('2 OF 2');
+  });
+});
+
+describe('a test pack drawn the house way', () => {
+  it('numbers the valves for the line-up and keys each scope colour to its test pressure', async () => {
+    const base = markedUpJob();
+    const { markups } = createMarkup(base.markups, {
+      type: 'scope',
+      page: 1,
+      points: [
+        { x: 410, y: 360 },
+        { x: 893, y: 360 },
+      ],
+      sectionId: 'demo-sec-tp012',
+    });
+    const pack = await buildTestPack({
+      job: { ...base, markups },
+      rules: makeDefaultRules(),
+      listFields: {},
+      titleBlock: DEFAULT_TITLE_BLOCK,
+      housePractice: makeDefaultHousePractice(),
+      generatedAt: GENERATED,
+    });
+    const texts = await pageTexts(pack.bytes);
+    const drawing = texts[1];
+    expect(drawing).toContain('v1');
+    expect(drawing).toContain('TP-012: test 123.75 barg at high point');
+    expect(drawing).not.toContain('Test pack scope (');
+    const lineup = texts[pack.parts.find((p) => p.title === 'Valve line-up')!.firstPage - 1];
+    expect(lineup).toMatch(/v1\s+MV-101/);
   });
 });
 

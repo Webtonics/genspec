@@ -57,6 +57,13 @@ const TEST_GROUPS: ToolDef[][] = [
       'Tap around the test limit to add points, then tap Finish.',
     ),
     def(
+      'scope',
+      'Scope',
+      'W',
+      'Click along each pipe in the test pack to highlight it in the section colour. Double-click or Enter to finish, Esc to cancel.',
+      'Tap along each pipe in the test pack to highlight it, then tap Finish.',
+    ),
+    def(
       'purgeRoute',
       'Purge',
       'P',

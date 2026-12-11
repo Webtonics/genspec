@@ -91,6 +91,15 @@ describe('valve line-up', () => {
     expect(displayValue(col('lineup', 'test'), lists.lineup[1], job)).toBe('Open');
     expect(displayValue(col('lineup', 'section'), lists.lineup[0], job)).toBe('TP-012');
   });
+
+  it('carries each valve line-up number, editable on the valve only', () => {
+    const [mv101, mv103] = lists.lineup.map((r) => r.markup);
+    const numbered = buildLists(job, {}, calc, TODAY, new Map([[mv101.id, 'v1'], [mv103.id, 'v2']]));
+    expect(numbered.lineup.map((r) => r.values.lineupNo)).toEqual(['v1', 'v2', '', '', '']);
+    expect(lists.lineup[0].values.lineupNo).toBe('');
+    expect(editTarget('lineup', col('lineup', 'lineupNo'), mv101)).toEqual({ kind: 'markup', field: 'lineupNo' });
+    expect(editTarget('lineup', col('lineup', 'lineupNo'), lists.lineup[3].markup)).toBeNull();
+  });
 });
 
 describe('where edits go', () => {

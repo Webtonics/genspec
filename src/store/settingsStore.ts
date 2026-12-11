@@ -9,6 +9,7 @@ import {
   type TestCodeRule,
   makeDefaultRules,
 } from '@/rules';
+import { type HousePractice, makeDefaultHousePractice, withHouseDefaults } from '@/rules/housePractice';
 import { DEFAULT_TITLE_BLOCK, type TitleBlockSettings } from '@/rules/titleBlock';
 
 type SettingsState = {
@@ -17,6 +18,10 @@ type SettingsState = {
   /** Company and document numbering for every generated title block. */
   titleBlock: TitleBlockSettings;
   setTitleBlock: (patch: Partial<TitleBlockSettings>) => void;
+  /** How this business marks up a test pack: colours, numbering, callout wording. */
+  housePractice: HousePractice;
+  setHousePractice: (patch: Partial<HousePractice>) => void;
+  resetHousePractice: () => void;
   setTestCodeRule: (code: TestCode, patch: Partial<TestCodeRule>) => void;
   setPressureRules: (patch: Partial<PressureRules>) => void;
   setNitrogenRules: (patch: Partial<NitrogenRules>) => void;
@@ -31,6 +36,9 @@ export const useSettingsStore = create<SettingsState>()(
       rules: makeDefaultRules(),
       titleBlock: { ...DEFAULT_TITLE_BLOCK },
       setTitleBlock: (patch) => set((s) => ({ titleBlock: { ...s.titleBlock, ...patch } })),
+      housePractice: makeDefaultHousePractice(),
+      setHousePractice: (patch) => set((s) => ({ housePractice: { ...s.housePractice, ...patch } })),
+      resetHousePractice: () => set({ housePractice: makeDefaultHousePractice() }),
 
       setTestCodeRule: (code, patch) =>
         set((s) => ({
@@ -52,10 +60,16 @@ export const useSettingsStore = create<SettingsState>()(
       name: 'genspec-settings',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ rules: s.rules, titleBlock: s.titleBlock }),
+      partialize: (s) => ({ rules: s.rules, titleBlock: s.titleBlock, housePractice: s.housePractice }),
+      // Fields added to the house practice since it was saved take their defaults.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<SettingsState>;
+        return { ...current, ...p, housePractice: withHouseDefaults(p.housePractice) };
+      },
     },
   ),
 );
 
 export const useRules = () => useSettingsStore((s) => s.rules);
 export const useTitleBlock = () => useSettingsStore((s) => s.titleBlock);
+export const useHousePractice = () => useSettingsStore((s) => s.housePractice);

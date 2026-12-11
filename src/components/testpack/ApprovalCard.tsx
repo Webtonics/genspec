@@ -2,9 +2,11 @@ import { BadgeCheck, CircleAlert, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { JobCalc } from '@/calc';
+import { carryLineup } from '@/markup/lineup';
 import type { Job } from '@/model/types';
 import { jobPath } from '@/navigation';
 import { useJobStore } from '@/store/jobStore';
+import { useMarkupHistory } from '@/store/markupHistoryStore';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Page';
 
@@ -55,7 +57,12 @@ export function ApprovalCard({ job, calc }: { job: Job; calc: JobCalc }) {
         className="space-y-3 p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim() && drafts === 0) approveJob(job.id, name);
+          if (name.trim() && drafts === 0) {
+            approveJob(job.id, name);
+            // Approval freezes the line-up numbers; undo must not take them away again.
+            const approved = useJobStore.getState().jobs.find((j) => j.id === job.id);
+            if (approved) useMarkupHistory.getState().transform(job.id, carryLineup(approved.markups));
+          }
         }}
       >
         <label className="block">

@@ -158,11 +158,12 @@ export const LIST_DEFS: ListDef[] = [
     sheetName: 'Valve line-up',
     fileSlug: 'Valve-line-up',
     description:
-      'Position of every valve, double block and bleed, vent, drain and fill point for each stage. Test positions of valves are the ones on the drawing.',
+      'Position of every valve, double block and bleed, vent, drain and fill point for each stage. Test positions of valves are the ones on the drawing. Each valve carries its line-up number (frozen once the pack is approved) as well as its drawing tag.',
     types: ['valve', 'dbb', 'fill', 'vent', 'drain'],
     empty: 'No valves, vents, drains or fill points marked up yet.',
     columns: [
       no,
+      { key: 'lineupNo', header: 'Line-up no.', width: 11, kind: 'text', source: 'markup', align: 'center' },
       tag('Tag'),
       readonly('item', 'Item', 14),
       section,

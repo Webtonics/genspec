@@ -20,6 +20,8 @@ export const COLORS = {
   zebra: hex('#F8FAFC'),
   markup: hex('#D7263D'),
   instrument: hex('#1F6FEB'),
+  valveOpen: hex('#16A34A'),
+  lineup: hex('#F28C28'),
   highlight: hex('#FFD60A'),
   amber: hex('#B45309'),
   amberFill: hex('#FEF3C7'),

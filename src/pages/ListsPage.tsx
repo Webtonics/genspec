@@ -12,8 +12,9 @@ import { cx } from '@/lib/cx';
 import { buildLists } from '@/lists/buildLists';
 import { LIST_BY_KEY, LIST_DEFS, LIST_KEYS, LIST_SET_LABELS, type ListKey, isListKey } from '@/lists/definitions';
 import { downloadLists } from '@/lists/exportXlsx';
+import { houseStyle } from '@/markup/houseStyle';
 import { useJobListFields } from '@/store/listStore';
-import { useRules } from '@/store/settingsStore';
+import { useHousePractice, useRules } from '@/store/settingsStore';
 
 export function ListsPage() {
   const job = useCurrentJob();
@@ -26,7 +27,9 @@ export function ListsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const calc = useMemo(() => calculateJob(job, rules), [job, rules]);
-  const lists = useMemo(() => buildLists(job, fields, calc, new Date()), [job, fields, calc]);
+  const housePractice = useHousePractice();
+  const lineup = useMemo(() => houseStyle(job, housePractice).lineup, [job, housePractice]);
+  const lists = useMemo(() => buildLists(job, fields, calc, new Date(), lineup), [job, fields, calc, lineup]);
   const def = LIST_BY_KEY[active];
 
   // Bring the open tab into view along the tab bar, sideways only so the page itself never jumps.

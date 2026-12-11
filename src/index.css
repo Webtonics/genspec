@@ -39,6 +39,9 @@
   --sheet-text: #111111;
   --markup: #d7263d;
   --instrument: #1f6feb;
+  /* House practice: open valves green; the line-up number box orange */
+  --valve-open: #16a34a;
+  --lineup: #f28c28;
   --accent: #d7263d;
   --highlight: #ffd60a;
   --selection: #0ea5e9;
@@ -76,6 +79,8 @@
   --sheet-text: #b8f5d6;
   --markup: #ffb020;
   --instrument: #4cc9f0;
+  --valve-open: #34d399;
+  --lineup: #ff8c42;
   --accent: #ffb020;
   --highlight: #ffb020;
   --selection: #4cc9f0;
@@ -110,6 +115,8 @@
   --color-sheet-text: var(--sheet-text);
   --color-markup: var(--markup);
   --color-instrument: var(--instrument);
+  --color-valve-open: var(--valve-open);
+  --color-lineup: var(--lineup);
   --color-accent: var(--accent);
   --color-highlight: var(--highlight);
   --color-selection: var(--selection);

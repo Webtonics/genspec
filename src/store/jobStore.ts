@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { freezeLineup, jobLineupNumbers } from '@/markup/lineup';
 import { makeJob, makeSection, nextSectionName } from '@/model/factory';
 import { nextRevision } from '@/model/revision';
 import { DEMO_JOB_IDS, makeDemoJobs } from '@/model/seed';
 import type { Job, TestSection } from '@/model/types';
 import { JOB_STORE_VERSION, migrateJobState } from './migrations';
+import { useSettingsStore } from './settingsStore';
 
 type JobPatch = Partial<Omit<Job, 'id'>>;
 type SectionPatch = Partial<Omit<TestSection, 'id'>>;
@@ -23,7 +25,7 @@ type JobState = {
   updateSection: (jobId: string, sectionId: string, patch: SectionPatch) => void;
   removeSection: (jobId: string, sectionId: string) => void;
 
-  /** Stamp the engineer's name and the time on the current revision. */
+  /** Stamp the engineer's name and the time on the current revision, and freeze the valve line-up numbers. */
   approveJob: (jobId: string, engineer: string) => void;
   /** Send an approved job back to FOR REVIEW at the same revision. */
   withdrawApproval: (jobId: string) => void;
@@ -93,9 +95,14 @@ export const useJobStore = create<JobState>()(
         const by = engineer.trim();
         if (!by) return;
         const at = new Date().toISOString();
+        // The line-up numbers issued with the pack are written onto the valves, so they never change.
+        const job = get().jobs.find((j) => j.id === jobId);
+        const hp = useSettingsStore.getState().housePractice;
+        const numbers = job ? jobLineupNumbers(job, { prefix: hp.lineupPrefix, lateSuffix: hp.lateSuffix }) : new Map<string, string>();
         set((s) => ({
           jobs: mapJob(s.jobs, jobId, (j) => ({
             ...j,
+            markups: freezeLineup(j.markups, numbers),
             status: 'APPROVED',
             approvedBy: by,
             approvedAt: at,
