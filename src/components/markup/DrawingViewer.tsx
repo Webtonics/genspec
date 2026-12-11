@@ -151,7 +151,14 @@ export function DrawingViewer({ job }: { job: Job }) {
                 className="absolute bg-sheet shadow-[0_10px_40px_rgb(0_0_0/0.22)] ring-1 ring-black/10"
                 style={{ left: offset.x, top: offset.y, width: pageW, height: pageH }}
               >
-                <PdfCanvas key={sheetKey} page={page} zoom={zoom} turn={turn} onRendered={() => setRenderedSheet(sheetKey)} />
+                <PdfCanvas
+                  key={sheetKey}
+                  page={page}
+                  zoom={zoom}
+                  turn={turn}
+                  comments={job.drawing?.showComments !== false}
+                  onRendered={() => setRenderedSheet(sheetKey)}
+                />
                 <MarkupOverlay job={job} size={size} texts={texts} scrollRef={scrollRef} />
                 {locate && locate.page === pageNumber && (
                   <LocatePulse key={locate.nonce} x={locate.point.x * zoom} y={locate.point.y * zoom} label={locate.label} />

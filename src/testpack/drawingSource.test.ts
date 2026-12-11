@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, degrees, rectangle, setLineWidth, setStrokingRgbColor, stroke } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, degrees, rectangle, setLineWidth, setStrokingRgbColor, stroke } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { makeDemoJobs } from '@/model/seed';
@@ -83,6 +83,18 @@ describe('comments already on the drawing', () => {
     addComment(doc, [200, 100, 260, 130], 4 | 2); // hidden
     addComment(doc, [300, 100, 360, 130], 4, 'Popup');
     expect(drawCommentsIntoPage(doc, doc.getPage(0))).toBe(1);
+  });
+
+  it('leaves the comments out once they were imported as markups', async () => {
+    const drawn = async (comments: boolean) => {
+      const doc = await sheet(0);
+      addComment(doc, [100, 100, 160, 130]);
+      const [{ page }] = prepareSheets(doc, undefined, comments);
+      const xobjects = page.node.Resources()?.lookup(PDFName.of('XObject'));
+      return xobjects instanceof PDFDict ? xobjects.keys().filter((k) => k.decodeText().startsWith('GsComment')).length : 0;
+    };
+    expect(await drawn(true)).toBe(1);
+    expect(await drawn(false)).toBe(0);
   });
 
   it('is a no-op for a page without comments', async () => {

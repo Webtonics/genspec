@@ -60,7 +60,8 @@ export async function readPage(jobId: string, pageNumber: number, o: { thenMarkU
   setRun(key, { phase: 'render', started });
   try {
     const { job, drawing, page, turn, texts, size } = await openPage(jobId, pageNumber);
-    const images = await renderPageImages(page, isScannedPage(texts), turn);
+    // With the engineer's comments imported, the AI sees the sheet without them, so its suggestions can be scored against them.
+    const images = await renderPageImages(page, isScannedPage(texts), turn, drawing.showComments !== false);
     setRun(key, { phase: 'read', started });
     const res = await readDrawing({
       images,

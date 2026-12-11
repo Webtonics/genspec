@@ -149,6 +149,7 @@ export function updateMarkup(markups: Markup[], id: string, patch: MarkupPatch):
     if ('isolates' in patch && !patch.isolates) delete updated.isolates;
     if ('toPage' in patch && !patch.toPage) delete updated.toPage;
     if ('line' in patch && !patch.line?.trim()) delete updated.line;
+    if ('valvePosition' in patch && !('positionUnmarked' in patch)) delete updated.positionUnmarked;
     if ('lineupNo' in patch) {
       const no = patch.lineupNo?.trim();
       if (no) updated.lineupNo = no;

@@ -1,6 +1,7 @@
-import { Check, CircleAlert, CircleCheck, FileText, MessageSquarePlus, RotateCw, Sparkles, Trash, X } from 'lucide-react';
+import { Check, CircleAlert, CircleCheck, FileText, MessageSquarePlus, MessageSquareText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
+import { plural } from '@/lib/format';
 import { ISOLATION_TYPES, groupByType, isDesignChangeType, isPolylineType, isRotatable, isolatedTieIn, rotationPeriod } from '@/markup/ops';
 import { SYMBOL_SCALES, symbolScale } from '@/markup/sheet';
 import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
@@ -14,6 +15,7 @@ import { useHousePractice } from '@/store/settingsStore';
 import { Button, IconButton } from '../ui/Button';
 import { TONE_CLASSES } from '../ui/tone';
 import { addCalloutFor, clearAllMarkups, deleteSelected, rotateSelected, sectionForNewMarkups, setSymbolScale, updateSelected } from './actions';
+import { type ImportSummary, commentCount, importComments, setShowComments } from './importActions';
 import { acceptDraft } from './aiActions';
 import { MarkupIcon, positionAbbrev } from './MarkupGlyph';
 import { useStudio } from './studioStore';
@@ -357,6 +359,12 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
           </Button>
         </div>
       )}
+      {markup.imported && (
+        <p className="flex items-center gap-1.5 text-xs text-muted" data-testid="imported-note">
+          <MessageSquareText size={13} className="shrink-0" />
+          Imported from the comments on the drawing. The AI is scored against it.
+        </p>
+      )}
 
       {isCallout && (
         <Field label="Note on the drawing" htmlFor="markup-text">
@@ -475,6 +483,11 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
               );
             })}
           </div>
+          {markup.positionUnmarked && (
+            <p className="mt-1.5 text-xs text-amber-700" data-testid="position-unmarked">
+              Open or closed was not marked on the engineer's drawing, so it is set closed. Pick the right position to clear this.
+            </p>
+          )}
           <p className="mt-1.5 text-xs text-muted">
             {markup.type === 'dbb'
               ? 'Both block valves. The bleed shows open while they are closed, to prove the isolation.'
@@ -666,6 +679,95 @@ function DrawingInfo({ job }: { job: Job }) {
           ))}
         </select>
       </div>
+      <DrawingComments job={job} />
+    </div>
+  );
+}
+
+const reasonCounts = (skipped: ImportSummary['skipped']) => {
+  const by = new Map<string, number>();
+  for (const s of skipped) by.set(s.reason, (by.get(s.reason) ?? 0) + 1);
+  return [...by].map(([reason, n]) => `${reason} (${n})`).join('; ');
+};
+
+/**
+ * The engineer's own comments on the drawing (Acrobat, Bluebeam): import them as markups
+ * by the house conventions, and show or hide the originals.
+ */
+function DrawingComments({ job }: { job: Job }) {
+  const drawing = job.drawing;
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ImportSummary | { error: string } | null>(null);
+  useEffect(() => {
+    if (!drawing) return;
+    let live = true;
+    commentCount(drawing)
+      .then((n) => live && setCount(n))
+      .catch(() => live && setCount(0));
+    return () => {
+      live = false;
+    };
+  }, [drawing]);
+  const imported = job.markups.filter((m) => m.imported).length;
+  if (!drawing || (!count && !imported)) return null;
+
+  const run = async () => {
+    if (imported && !window.confirm(`Import again? This replaces the ${plural(imported, 'imported markup')}. Ctrl+Z brings them back.`)) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      setResult((await importComments(job.id)) ?? { error: 'This job has no drawing.' });
+    } catch {
+      setResult({ error: 'The comments could not be read from this PDF.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 border-t border-line pt-3" data-testid="drawing-comments">
+      <p className="text-[11px] text-muted">
+        {plural(count ?? 0, 'comment')} on this drawing (Acrobat or Bluebeam)
+        {imported > 0 && `, ${plural(imported, 'markup')} imported from them`}.
+      </p>
+      <Button size="sm" variant="secondary" className="mt-2 w-full" onClick={run} disabled={busy || !count} data-testid="import-comments">
+        {busy ? 'Importing...' : imported ? 'Import comments again' : 'Import comments as markups'}
+      </Button>
+      {result && 'error' in result && <p className="mt-2 text-xs text-red-600">{result.error}</p>}
+      {result && !('error' in result) && (
+        <div className="mt-2 text-xs" data-testid="import-summary">
+          <p className="font-medium text-ink">
+            Imported {plural(result.added, 'markup')}
+            {result.added > 0 &&
+              `: ${Object.entries(result.byType)
+                .map(([type, n]) => `${MARKUP_TYPE_LABELS[type as MarkupType]} ${n}`)
+                .join(', ')}`}
+            .
+          </p>
+          {result.unmarkedValves > 0 && (
+            <p className="mt-0.5 text-amber-700" data-testid="unmarked-valves">
+              {plural(result.unmarkedValves, 'valve')} had no green or red fill on the drawing, so {result.unmarkedValves === 1 ? 'it is set closed. Check it.' : 'they are set closed. Check each one.'}
+            </p>
+          )}
+          {result.replaced > 0 && <p className="mt-0.5 text-muted">Replaced {plural(result.replaced, 'earlier imported markup')}.</p>}
+          {result.skipped.length > 0 && (
+            <p className="mt-0.5 text-muted">
+              Not imported: {reasonCounts(result.skipped)}.
+            </p>
+          )}
+        </div>
+      )}
+      <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-ink">
+        <input
+          type="checkbox"
+          checked={drawing.showComments !== false}
+          onChange={(e) => setShowComments(job.id, e.target.checked)}
+          className="size-4 cursor-pointer accent-primary"
+          data-testid="show-comments"
+        />
+        Show the drawing's own comments
+      </label>
     </div>
   );
 }

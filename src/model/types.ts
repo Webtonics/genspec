@@ -23,6 +23,11 @@ export type Drawing = {
   turns?: Record<number, number>;
   /** Size of markup symbols and their labels on this drawing, 1 = standard. Smaller suits dense drawings. */
   symbolScale?: number;
+  /**
+   * Show and export the drawing's own comments (Acrobat, Bluebeam). Turned off when they are
+   * imported as markups, so nothing shows twice; the PDF itself is never changed. Unset: shown.
+   */
+  showComments?: boolean;
 };
 
 export type Job = {
@@ -156,6 +161,12 @@ export type Markup = {
    * frozen when the pack was approved. Unset: numbered automatically in placement order.
    */
   lineupNo?: string;
+  /**
+   * Valve imported from an engineer's drawing with no green or red fill on it: its open or
+   * closed state was not marked, so it is set closed until someone checks it. Cleared once
+   * the position is set.
+   */
+  positionUnmarked?: boolean;
   /** Valve only: new work, placed with the design change tools. Listed as a new valve and in the take-off. */
   isNew?: boolean;
   /**
@@ -173,6 +184,8 @@ export type Markup = {
    * (reducer, tee, cap, off-sheet connector).
    */
   rotation?: number;
+  /** Imported from the engineer's own comments on the drawing: the reference the AI's suggestions are scored against. */
+  imported?: boolean;
   /** Placed by "Mark up for me" from the AI drawing register, not yet accepted by an engineer. */
   aiDraft?: boolean;
   /**

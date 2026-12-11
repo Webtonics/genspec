@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { type PDFPageProxy, pageViewport } from '@/pdf/pdf';
+import { type PDFPageProxy, annotationMode, pageViewport } from '@/pdf/pdf';
 import { useUiStore } from '@/store/uiStore';
 
 /** Browsers cap canvas size; stay under ~16 megapixels however far the user zooms. */
@@ -14,12 +14,15 @@ export function PdfCanvas({
   page,
   zoom,
   turn = 0,
+  comments = true,
   onRendered,
 }: {
   page: PDFPageProxy;
   zoom: number;
   /** The engineer's extra turn for this sheet, degrees clockwise. */
   turn?: number;
+  /** Draw the drawing's own comments with it. */
+  comments?: boolean;
   onRendered?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -45,7 +48,7 @@ export function PdfCanvas({
       offscreen.height = Math.ceil(viewport.height);
       const ctx = offscreen.getContext('2d');
       if (!ctx) return;
-      task = page.render({ canvasContext: ctx, viewport });
+      task = page.render({ canvasContext: ctx, viewport, annotationMode: annotationMode(comments) });
       task.promise
         .then(() => {
           if (cancelled) return;
@@ -66,7 +69,7 @@ export function PdfCanvas({
       window.clearTimeout(timer);
       task?.cancel();
     };
-  }, [page, zoom, turn]);
+  }, [page, zoom, turn, comments]);
 
   return (
     <canvas

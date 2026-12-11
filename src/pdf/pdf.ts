@@ -6,13 +6,18 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { type DrawingText, placeTextRun } from '@/markup/drawingText';
+import { fillPosition } from '@/markup/importComments';
 import { type Matrix, type PathOps, type Segment, segmentsFromOperatorList } from '@/markup/lineSnap';
+import { type FillOps, type PageFill, fillsFromOperatorList } from '@/markup/pageFills';
 import { normalizeRotation } from '@/markup/sheet';
 import type { Drawing } from '@/model/types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export type { PDFDocumentProxy, PDFPageProxy };
+
+/** Draw the drawing's own comments (Acrobat, Bluebeam) with the page, or leave them off. */
+export const annotationMode = (showComments: boolean) => (showComments ? pdfjs.AnnotationMode.ENABLE : pdfjs.AnnotationMode.DISABLE);
 
 /**
  * The page as GenSpec shows it: its own rotation plus the engineer's extra turn
@@ -105,6 +110,16 @@ export async function extractPageText(page: PDFPageProxy, turn = 0): Promise<Dra
     out.push(placeTextRun(item.str, m, item.width, Math.hypot(item.transform[2], item.transform[3])));
   }
   return out;
+}
+
+/**
+ * Small green or red shapes painted into the page itself (not comments), in page points from
+ * the top-left: valve colours the markup importer can read open or closed from.
+ */
+export async function extractPageFills(page: PDFPageProxy, turn = 0): Promise<PageFill[]> {
+  const viewport = pageViewport(page, 1, turn);
+  const list = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
+  return fillsFromOperatorList(list.fnArray, list.argsArray, pdfjs.OPS as unknown as FillOps, viewport.transform as Matrix, (c) => Boolean(fillPosition(c)));
 }
 
 /** The page's linework as straight segments in page points from the top-left, for snapping markups onto lines. */

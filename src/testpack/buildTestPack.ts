@@ -404,7 +404,7 @@ class PackBuilder {
     }
     const source = await PDFDocument.load(base64ToBytes(job.drawing.pdfBase64));
     // Each sheet as the studio shows it: crop box, page rotation (and any turn), and the comments already on it.
-    const sheets = prepareSheets(source, job.drawing.turns);
+    const sheets = prepareSheets(source, job.drawing.turns, job.drawing.showComments !== false);
     // The sheets this pack marks up; a sheet with nothing on it is left out (each band keeps "page n of m").
     const all = sheets.map((_, i) => i + 1);
     const marked = all.filter((n) => job.markups.some((m) => m.page === n));

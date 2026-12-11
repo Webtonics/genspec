@@ -155,10 +155,10 @@ export function drawCommentsIntoPage(doc: PDFDocument, page: PDFPage): number {
 
 export type SourceSheet = { page: PDFPage; box: Box; rotation: 0 | 90 | 180 | 270 };
 
-/** Every sheet of the drawing, with its visible box and rotation, comments drawn in. */
-export function prepareSheets(source: PDFDocument, turns?: Drawing['turns']): SourceSheet[] {
+/** Every sheet of the drawing, with its visible box and rotation, and its comments drawn in unless they were imported as markups. */
+export function prepareSheets(source: PDFDocument, turns?: Drawing['turns'], comments = true): SourceSheet[] {
   return source.getPages().map((page, i) => {
-    drawCommentsIntoPage(source, page);
+    if (comments) drawCommentsIntoPage(source, page);
     const turn = turns?.[i + 1] ?? 0;
     return { page, box: visibleBox(page), rotation: normalizeRotation(page.getRotation().angle + turn) };
   });

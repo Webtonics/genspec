@@ -1,6 +1,7 @@
 import { Check, ChevronDown, CircleAlert, Crosshair, LoaderCircle, MousePointerClick, RotateCw, ScanText, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { registerKey, useCachedRegister } from '@/ai/aiStore';
+import { planAutoMarkup } from '@/ai/autoMarkup';
 import { useAiStatus } from '@/ai/client';
 import { type PageSize, designDataValues, locateTag, registerCount, suggestionViews } from '@/ai/drawingRegister';
 import { SECTION_FIELDS, sameValue } from '@/ai/jobDraft';
@@ -9,10 +10,12 @@ import type { DrawingRegister } from '@/ai/types';
 import { cx } from '@/lib/cx';
 import { fmtDate, fmtValue, plural } from '@/lib/format';
 import type { DrawingText } from '@/markup/drawingText';
+import type { Segment } from '@/markup/lineSnap';
+import { scoreAi } from '@/markup/scoreAi';
 import { pageTurn } from '@/markup/sheet';
 import { MARKUP_TYPE_LABELS } from '@/model/options';
 import type { Job, Point } from '@/model/types';
-import { drawingKey } from '@/pdf/pdf';
+import { drawingKey, extractPageSegments, loadPdf } from '@/pdf/pdf';
 import { usePdfDocument, usePdfPage } from '@/pdf/usePdf';
 import { useJobStore } from '@/store/jobStore';
 import { useRules } from '@/store/settingsStore';
@@ -186,6 +189,86 @@ function MarkUpForMe({ job, pageNumber, open }: { job: Job; pageNumber: number; 
   );
 }
 
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/**
+ * How the AI's read of this page compares with the engineer's own markups, imported from
+ * the comments on their marked-up drawing. The AI side is where Mark up for me would place
+ * its suggestions on a clean sheet; nothing is added to the drawing. Each shared pack
+ * becomes a scored example.
+ */
+function AiScore({
+  job,
+  pageNumber,
+  register,
+  texts,
+  pageSize,
+}: {
+  job: Job;
+  pageNumber: number;
+  register: DrawingRegister;
+  texts: DrawingText[];
+  pageSize?: PageSize;
+}) {
+  const hasReference = job.markups.some((m) => m.imported && m.page === pageNumber);
+  const [segments, setSegments] = useState<Segment[] | null>(null);
+  const drawing = job.drawing;
+  const turn = pageTurn(drawing, pageNumber);
+  useEffect(() => {
+    if (!hasReference || !drawing) return;
+    let live = true;
+    setSegments(null);
+    loadPdf(drawing)
+      .then((doc) => doc.getPage(pageNumber))
+      .then((page) => extractPageSegments(page, turn))
+      .catch(() => [])
+      .then((found) => live && setSegments(found));
+    return () => {
+      live = false;
+    };
+  }, [hasReference, drawing, pageNumber, turn]);
+  const score = useMemo(() => {
+    if (!hasReference || !segments || !pageSize) return null;
+    const placed = planAutoMarkup({ register, texts, segments, page: pageNumber, pageSize, markups: [] }).added;
+    return scoreAi(job.markups, placed, pageNumber);
+  }, [hasReference, segments, pageSize, register, texts, pageNumber, job.markups]);
+  if (!score) return null;
+  return (
+    <div className="border-b border-line px-4 py-3 text-xs" data-testid="ai-score">
+      <p className="font-medium text-ink">
+        Score against the engineer's markups: the AI found {score.matched} of {score.reference} ({percent(score.found)}), and {percent(score.right)} of what it would place is right.
+      </p>
+      {score.positionsChecked > 0 && (
+        <p className="mt-0.5 text-muted">
+          Valve positions agree on {score.positionsAgree} of {score.positionsChecked}.
+        </p>
+      )}
+      <table className="mt-2 w-full text-left">
+        <thead className="text-muted">
+          <tr>
+            <th className="font-normal">Item</th>
+            <th className="text-right font-normal">Engineer</th>
+            <th className="text-right font-normal">Found</th>
+            <th className="text-right font-normal">Missed</th>
+            <th className="text-right font-normal">Extra</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums text-ink">
+          {score.rows.map((r) => (
+            <tr key={r.type} data-score-type={r.type}>
+              <td>{MARKUP_TYPE_LABELS[r.type]}</td>
+              <td className="text-right">{r.reference}</td>
+              <td className="text-right">{r.matched}</td>
+              <td className={cx('text-right', r.missed > 0 && 'text-amber-600')}>{r.missed}</td>
+              <td className={cx('text-right', r.extra > 0 && 'text-amber-600')}>{r.extra}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Group({ title, count, defaultOpen = true, children }: { title: string; count?: number; defaultOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -279,6 +362,7 @@ function RegisterView({
 
       {/* Only suggestions it can place: one with no tag found on the sheet is left for the engineer to place. */}
       <MarkUpForMe job={job} pageNumber={pageNumber} open={suggestions.filter((s) => !s.done && (s.at !== null || s.type === 'boundary')).length} />
+      <AiScore job={job} pageNumber={pageNumber} register={register} texts={texts} pageSize={pageSize} />
 
       <Group title="Suggested test limits" count={suggestions.length}>
         {suggestions.length === 0 ? (

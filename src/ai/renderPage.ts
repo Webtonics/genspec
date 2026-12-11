@@ -4,7 +4,7 @@
  * so it also sends four zoomed, overlapping quarters, where small print is legible.
  */
 import type { DrawingText } from '@/markup/drawingText';
-import { type PDFPageProxy, pageViewport } from '@/pdf/pdf';
+import { type PDFPageProxy, annotationMode, pageViewport } from '@/pdf/pdf';
 import type { PageImage } from './types';
 
 /** Longest side of each image sent, px. */
@@ -18,7 +18,7 @@ const SCAN_TEXT_RUNS = 15;
 
 export const isScannedPage = (texts: DrawingText[]) => texts.length < SCAN_TEXT_RUNS;
 
-async function renderToCanvas(page: PDFPageProxy, longestPx: number, turn: number): Promise<HTMLCanvasElement> {
+async function renderToCanvas(page: PDFPageProxy, longestPx: number, turn: number, comments = true): Promise<HTMLCanvasElement> {
   const base = pageViewport(page, 1, turn);
   const viewport = pageViewport(page, longestPx / Math.max(base.width, base.height), turn);
   const canvas = document.createElement('canvas');
@@ -28,7 +28,7 @@ async function renderToCanvas(page: PDFPageProxy, longestPx: number, turn: numbe
   if (!ctx) throw new Error('This browser cannot render the drawing.');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: ctx, viewport }).promise;
+  await page.render({ canvasContext: ctx, viewport, annotationMode: annotationMode(comments) }).promise;
   return canvas;
 }
 
@@ -43,12 +43,12 @@ function crop(source: HTMLCanvasElement, fx: number, fy: number, fw: number, fh:
 }
 
 /** The sheet as the studio shows it (turned upright when the engineer turned it), so the model reads it the right way up. */
-export async function renderPageImages(page: PDFPageProxy, scanned: boolean, turn = 0): Promise<PageImage[]> {
+export async function renderPageImages(page: PDFPageProxy, scanned: boolean, turn = 0, comments = true): Promise<PageImage[]> {
   const canvases: { label: string; canvas: HTMLCanvasElement }[] = [
-    { label: 'Whole sheet', canvas: await renderToCanvas(page, IMAGE_PX, turn) },
+    { label: 'Whole sheet', canvas: await renderToCanvas(page, IMAGE_PX, turn, comments) },
   ];
   if (scanned) {
-    const big = await renderToCanvas(page, Math.round(IMAGE_PX / (0.5 + OVERLAP)), turn);
+    const big = await renderToCanvas(page, Math.round(IMAGE_PX / (0.5 + OVERLAP)), turn, comments);
     const size = 0.5 + OVERLAP;
     const far = 1 - size;
     // Each label says which part of the sheet it covers, so the model can give whole-sheet positions.

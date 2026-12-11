@@ -94,6 +94,14 @@ describe('valves and rotation', () => {
     expect(toggleValvePosition(undefined)).toBe('open');
   });
 
+  it('setting the position of an imported valve clears its "not marked" flag', () => {
+    const { markups, markup } = createMarkup([], { type: 'valve', page: 1, points: [{ x: 10, y: 10 }] });
+    const flagged = updateMarkup(markups, markup.id, { imported: true, positionUnmarked: true });
+    expect(flagged[0].positionUnmarked).toBe(true);
+    expect(updateMarkup(flagged, markup.id, { notes: 'check' })[0].positionUnmarked).toBe(true);
+    expect(updateMarkup(flagged, markup.id, { valvePosition: 'closed' })[0].positionUnmarked).toBeUndefined();
+  });
+
   it('rotation alternates 0 and 90', () => {
     expect(nextRotation(undefined)).toBe(90);
     expect(nextRotation(90)).toBe(0);
