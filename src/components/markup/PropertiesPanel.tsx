@@ -33,6 +33,9 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
 
 const SECTION_SELECT_ID = 'new-markup-section';
 
+/** Redline items that can be tested with a section: new lines (see Job setup) and what sits on them. */
+const SECTIONED_CHANGE_TYPES: readonly MarkupType[] = ['newLine', 'newMark', 'tieIn', 'dbb'];
+
 function NewMarkupSection({ job }: { job: Job }) {
   const choice = useStudio((s) => s.newSectionId);
   const setNewSection = useStudio((s) => s.setNewSection);
@@ -428,7 +431,7 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
 
       <IsolatesField job={job} markup={markup} />
 
-      {!isCallout && !isDesignChangeType(markup.type) && (
+      {!isCallout && (!isDesignChangeType(markup.type) || SECTIONED_CHANGE_TYPES.includes(markup.type)) && (
         <Field label="Test section" htmlFor="markup-section">
           <select
             id="markup-section"

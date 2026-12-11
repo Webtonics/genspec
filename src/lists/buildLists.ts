@@ -6,12 +6,11 @@
 import type { JobCalc } from '@/calc';
 import { fmtNumber, fmtValue } from '@/lib/format';
 import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
-import { distanceToPolyline } from '@/markup/geometry';
-import { ISOLATION_TYPES, isolatedTieIn } from '@/markup/ops';
+import { ISOLATION_TYPES, isolatedTieIn, newLineAt } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
 import { compareRevisions, firstRevision } from '@/model/revision';
 import { FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPE_LABELS } from '@/model/options';
-import type { Job, Markup, MarkupType, ValvePosition } from '@/model/types';
+import type { Job, Markup, MarkupType, TieInType, ValvePosition } from '@/model/types';
 import { LIST_BY_KEY, type ListColumn, type ListKey } from './definitions';
 
 /** Extra list fields for one markup, by column key. */
@@ -64,21 +63,6 @@ const STAGE_DEFAULTS: Partial<Record<MarkupType, { fill: ValvePosition; test: Va
 /** Per-row extras: defaults for list fields, read-only derived values and status tones. */
 type RowExtras = { defaults?: Record<string, string>; derived?: Record<string, string>; tones?: Record<string, Tone> };
 
-/** A new pipe this close to a tie-in or valve (in drawing points) is taken as the line it is on. */
-const NEW_LINE_REACH = 30;
-
-/** The new pipe a tie-in connects or a valve sits on: the nearest one on its sheet, within reach. */
-function newLineAt(job: Job, item: Markup): Markup | undefined {
-  const p = item.points[0];
-  let best: { m: Markup; d: number } | undefined;
-  for (const m of job.markups) {
-    if (m.type !== 'newLine' || m.page !== item.page) continue;
-    const d = distanceToPolyline(p, m.points);
-    if (d <= NEW_LINE_REACH && (!best || d < best.d)) best = { m, d };
-  }
-  return best?.m;
-}
-
 /** What one row of the take-off is: item, size text and unit. A valve takes its type from the new valve list. */
 function takeOffItem(m: Markup, fields: FieldsByMarkup): { item: string; sizeText: string; unit: string } {
   if (m.type === 'newLine') return { item: 'Pipe', sizeText: fmtSize(m.size), unit: 'm' };
@@ -124,6 +108,26 @@ function changeDescription(m: Markup): string {
     }
     default:
       return `${MARKUP_TYPE_LABELS[m.type]} added`;
+  }
+}
+
+/** Tie-ins made by welding, listed in the joint register as welds rather than bolted joints. */
+const WELD_TIE_INS: readonly TieInType[] = ['welded', 'cold cut', 'hot tap'];
+
+/** Joint register: what each row is. */
+function jointKind(m: Markup): string {
+  if (m.type !== 'tieIn') return 'Flanged joint';
+  switch (m.tieInType) {
+    case 'flanged':
+      return 'Flanged tie-in';
+    case 'hot tap':
+      return 'Hot tap weld';
+    case 'cold cut':
+      return 'Tie-in weld, cold cut';
+    case 'welded':
+      return 'Tie-in weld';
+    default:
+      return 'Tie-in, type not set';
   }
 }
 
@@ -215,7 +219,14 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
       return { defaults: { ...stages }, derived: { item: ITEM_LABELS[m.type] ?? m.type } };
     }),
 
-    joints: rowsFor('joints', (m) => ({ defaults: { size: sectionNps(m) } })),
+    // Flanged joints, then the tie-ins: a flanged tie-in is a bolted joint like the others,
+    // a welded one has no gasket or bolts to record.
+    joints: rowsFor('joints', (m) => {
+      const weld = m.type === 'tieIn' && m.tieInType !== undefined && WELD_TIE_INS.includes(m.tieInType);
+      const notApplicable: Record<string, string> = weld ? { gasket: 'n/a (weld)', boltSize: 'n/a (weld)', target: 'n/a (weld)' } : {};
+      const size = (m.type === 'tieIn' && m.size?.trim()) || sectionNps(m);
+      return { defaults: { size, ...notApplicable }, derived: { kind: jointKind(m) } };
+    }),
 
     instruments: rowsFor('instruments', (m) => {
       const status = calibrationStatus(fields[m.id]?.calDue ?? '', today);
@@ -227,7 +238,7 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
 
     tieIns: rowsFor('tieIns', (m) => ({
       defaults: {
-        newLine: newLineAt(job, m)?.tag ?? '',
+        newLine: newLineAt(job.markups, m)?.tag ?? '',
         isolation: (isolationsByTieIn.get(m.id) ?? []).join(', '),
         status: 'Planned',
       },
@@ -249,7 +260,7 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
     newValves: rowsFor('newValves', (m) => {
       const bleed = fmtSize(m.size2);
       return {
-        defaults: { lineNo: newLineAt(job, m)?.tag ?? '' },
+        defaults: { lineNo: newLineAt(job.markups, m)?.tag ?? '' },
         derived: { kind: m.type === 'dbb' ? `Double block and bleed${bleed ? `, ${bleed} bleed` : ''}` : 'Valve' },
       };
     }),

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { calculateJob } from '@/calc';
 import { JobPageHeader } from '@/components/JobPageHeader';
 import { DescribeJobCard } from '@/components/setup/DescribeJobCard';
+import { RedlineLinesCard } from '@/components/setup/RedlineLinesCard';
 import { Button, IconButton } from '@/components/ui/Button';
 import { FlagChip } from '@/components/ui/FlagChip';
 import { NumberInput, TextInput } from '@/components/ui/NumberInput';
@@ -207,6 +208,8 @@ export function JobSetupPage() {
             {rules.testCodes[job.code].factor !== null ? fmtValue(rules.testCodes[job.code].factor ?? 0) : '(not set)'} times design.
           </p>
         </Card>
+
+        <RedlineLinesCard job={job} />
       </div>
     </Page>
   );

@@ -186,6 +186,19 @@ describe('design change lists', () => {
     expect(value(l.newLines, 'tag')).toEqual(['12"-EXP-002', 'NC-1']);
     expect(value(l.newLines, 'shownAs')).toEqual(['New pipe', 'Red dot marker']);
     expect(value(l.newLines, 'size')).toEqual(['12', '16']);
+    expect(col('newLines', 'section').kind).toBe('section');
+  });
+
+  it('puts the tie-ins in the joint register, a welded one with no gasket or bolts', () => {
+    expect(value(l.joints, 'tag')).toEqual(['TI-01', 'TI-02']);
+    expect(value(l.joints, 'kind')).toEqual(['Hot tap weld', 'Tie-in, type not set']);
+    expect(l.joints[0].values).toMatchObject({ size: '12', gasket: 'n/a (weld)', boltSize: 'n/a (weld)', target: 'n/a (weld)' });
+    expect(l.joints[0].defaulted.gasket).toBe(true);
+    expect(l.joints[1].values).toMatchObject({ gasket: '', boltSize: '', target: '' });
+    // A flanged tie-in is a bolted joint, with its gasket and bolts to record.
+    const flanged = buildLists({ ...redline, markups: updateMarkup(markups, tieIn, { tieInType: 'flanged' }) }, fields, calc, TODAY);
+    expect(flanged.joints[0].values).toMatchObject({ kind: 'Flanged tie-in', size: '12', gasket: '' });
+    expect(lists.joints[0].values.kind).toBe('Flanged joint');
   });
 
   it('takes off material from the redline, leaving out marks that are not material', () => {
@@ -318,7 +331,7 @@ describe('Excel export', () => {
   it('says so when a list is empty', () => {
     const empty = buildLists({ ...job, markups: [] }, {}, calc, TODAY);
     const ws = buildListsWorkbook(Workbook, job, empty, ['joints'], TODAY).getWorksheet('Joint register')!;
-    expect(ws.getCell(HEADER_ROW + 1, 1).text).toContain('No joints marked up yet.');
+    expect(ws.getCell(HEADER_ROW + 1, 1).text).toContain('No joints or tie-ins marked up yet.');
   });
 
   it('names files after the job, list and revision', () => {

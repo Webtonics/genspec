@@ -4,7 +4,7 @@
  */
 import { uid } from '@/model/factory';
 import type { FittingKind, Markup, MarkupType, Point, ValvePosition } from '@/model/types';
-import { bounds, roundPoint } from './geometry';
+import { bounds, distanceToPolyline, roundPoint } from './geometry';
 import { retag } from './tags';
 
 export type PolylineType = Extract<MarkupType, 'boundary' | 'purgeRoute' | 'newLine'>;
@@ -45,6 +45,21 @@ export function isolatedTieIn(markups: Markup[], m: Markup): Markup | undefined 
     if (!best || d < best.d) best = { t, d };
   }
   return best?.t;
+}
+
+/** A new pipe this close to a tie-in or valve (in drawing points) is taken as the line it is on. */
+const NEW_LINE_REACH = 30;
+
+/** The new pipe a tie-in connects or a valve sits on: the nearest one on its sheet, within reach. */
+export function newLineAt(markups: Markup[], item: Markup): Markup | undefined {
+  const p = item.points[0];
+  let best: { m: Markup; d: number } | undefined;
+  for (const m of markups) {
+    if (m.type !== 'newLine' || m.page !== item.page) continue;
+    const d = distanceToPolyline(p, m.points);
+    if (d <= NEW_LINE_REACH && (!best || d < best.d)) best = { m, d };
+  }
+  return best?.m;
 }
 
 /** Symbols that sit on a pipe and turn with it on vertical lines. */
