@@ -98,7 +98,13 @@ export type ReadDrawingRequest = {
   /** Text found in the PDF with positions in page points, if the PDF has a text layer. */
   texts: { str: string; x: number; y: number }[];
   page: { width: number; height: number };
-  context: { medium: string; code: string; sections: string[] };
+  context: {
+    medium: string;
+    code: string;
+    sections: string[];
+    /** The contractor's house practice as instructions, built from the profile in Settings. */
+    housePractice?: string;
+  };
 };
 export type ReadDrawingResponse = { register: DrawingRegister; model: string };
 

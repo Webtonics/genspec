@@ -3,6 +3,9 @@ import { AiError, aiConfig, errorResponse, guard, json, readJson, structuredComp
 import { READ_DRAWING_PROMPT, REGISTER_SCHEMA } from './_lib/schemas.js';
 import { textLayerSummary } from './_lib/textLayer.js';
 
+/** Longest house practice text accepted; matches the limit the app sends. */
+const MAX_HOUSE_PRACTICE = 4000;
+
 const MAX_BODY = 4_200_000; // Vercel accepts request bodies up to about 4.5 MB
 const MAX_IMAGES = 5;
 const IMAGE_URL = /^data:image\/(png|jpeg|webp);base64,/;
@@ -26,10 +29,13 @@ export async function POST(request: Request): Promise<Response> {
         : 'This page has no text layer (probably a scan). Read everything from the images.',
     ].join('\n\n');
 
+    // The contractor's own conventions, from Settings, shape which points are proposed.
+    const house = typeof req.context?.housePractice === 'string' ? req.context.housePractice.trim().slice(0, MAX_HOUSE_PRACTICE) : '';
+
     const register = await structuredCompletion<DrawingRegister>(config, {
       name: 'drawing_register',
       schema: REGISTER_SCHEMA,
-      system: READ_DRAWING_PROMPT,
+      system: house ? `${READ_DRAWING_PROMPT}\n\n${house}` : READ_DRAWING_PROMPT,
       content: [
         { type: 'text', text: intro },
         ...images.flatMap((img) => [

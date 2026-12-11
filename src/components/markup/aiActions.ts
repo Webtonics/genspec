@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { isCurrentRegister, registerKey, useAiStore } from '@/ai/aiStore';
 import { type Skipped, acceptDrafts, planAutoMarkup, removeDrafts } from '@/ai/autoMarkup';
 import { readDrawing } from '@/ai/client';
+import { houseInstructions } from '@/ai/houseInstructions';
 import { isScannedPage, renderPageImages } from '@/ai/renderPage';
 import { pageTurn } from '@/markup/sheet';
 import { drawingKey, extractPageSegments, extractPageText, loadPdf, pageViewport } from '@/pdf/pdf';
@@ -15,6 +16,7 @@ import { revisionStamp } from '@/model/revision';
 import type { Markup } from '@/model/types';
 import { useJobStore } from '@/store/jobStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { sectionForNewMarkups } from './actions';
 import { useStudio } from './studioStore';
 
@@ -64,7 +66,12 @@ export async function readPage(jobId: string, pageNumber: number, o: { thenMarkU
       images,
       texts: texts.map((t) => ({ str: t.str, x: round1(t.x), y: round1(t.y) })),
       page: size,
-      context: { medium: job.medium, code: job.code, sections: job.sections.map((s) => s.name) },
+      context: {
+        medium: job.medium,
+        code: job.code,
+        sections: job.sections.map((s) => s.name),
+        housePractice: houseInstructions(useSettingsStore.getState().housePractice, job.medium),
+      },
     });
     useAiStore.getState().saveRegister(jobId, {
       drawingKey: drawingKey(drawing),
