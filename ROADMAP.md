@@ -15,16 +15,18 @@ Loading the engineer's TP1 reference markup (a three sheet nitrogen test pack, m
 
 Teach GenSpec how this business marks up a test pack, so its drawings and the AI's suggestions match what their engineers produce.
 
-1. **House practice profile.** The conventions as editable data in Settings, each marked "Default, confirm with engineer": scope highlight colour, valve line-up numbering, callout wording, when each point is used. Test pressure rules stay in `src/rules` as deterministic code, never the AI.
-2. **AI instructions built from the profile.** The drawing reading prompt assembled per test type (hydrotest or nitrogen leak test), with a worked example distilled from TP1 (kinds of points and why, no client tags or names).
-3. **Markup importer.** Read Acrobat and Bluebeam comments from an uploaded drawing and turn them into GenSpec markups: v-numbers become the valve line-up, "Install a spade SP n" becomes a spade, highlighted lines become the scope, other callouts become notes. Each pack the engineers share then becomes a scored example for the AI.
-4. **Draw it their way.**
-   - Scope highlight that follows the pipe, one colour per test pack.
-   - Valve line-up number (v1, v2...) kept separate from the drawing tag, with a green or red fill for open or closed.
-   - One SP series for spades and blinds.
-   - Visible callout notes with a leader arrow. Done: the Note tool.
-   - Test pack legend showing the calculated test pressure.
-   - Numbers frozen once a pack is issued; valves added later take a suffix (v41a).
+- [x] **House practice profile.** A House practice card in Settings, each value marked "Default, confirm with engineer": scope colour per test pack, valve open and closed colours, line-up prefix (v) and late valve letters, the SP prefix shared by spades and blinds, the callout wording for each kind of point (spade, blind, vent, drain, nitrogen injection or fill, instrument point) and when each point is used. Test pressure rules stay in `src/rules` as deterministic code, never the AI.
+- [x] **AI instructions built from the profile.** The drawing reading prompt gets the house conventions for the job's test type (hydrotest or nitrogen leak test), with a worked example of the kinds of points and why. No client tags or names.
+- [x] **Markup importer.** "Import comments as markups" in the studio reads the Acrobat and Bluebeam comments on the uploaded drawing: a v-number becomes the valve's line-up number (a green or red fill on the valve, left as a comment or painted into the page, sets it open or closed; a valve with neither is set closed and flagged for checking), "Install a spade SP n" or "Install a blind SP n" becomes a spade or blind flange with that tag, a vent, drain, injection or instrument point callout places that point at its arrow, a highlighter stroke becomes the test pack scope in the section of the nearest colour, the hand-drawn test pack legend is left out (GenSpec draws its own from the calculations), and any other comment becomes a note. Importing again replaces the earlier import. The original comments are then hidden on screen, in the AI's page images and in the export, so nothing shows twice; a checkbox brings them back. The PDF itself is never changed.
+- [x] **AI scored against the engineer.** With imported markups on a page, the drawing register shows how the AI's read compares: what the engineer marked, what the AI found, missed and added, per kind of item, and whether valve positions agree. The AI side is where Mark up for me would place its suggestions on a clean sheet, so nothing is added to the drawing.
+- [x] Import TP1 (locally, nothing sent anywhere): 97 comments give 94 markups, including 48 numbered valves (42 with their open or closed state read from the painted colours; the other 6 are on the scanned sheet), all 6 spades and blinds, the injection, vent and instrument points and 24 scope lines.
+- [ ] Score the AI on TP1, once the engineer agrees the drawing may be sent to the AI service.
+- [x] **Draw it their way.**
+  - Scope line that follows the pipe, one colour per test pack, with the test pack legend giving each pack's calculated test pressure.
+  - Valve line-up numbers (v1, v2...) in an orange badge, kept separate from the drawing tag, with a green or red fill for open or closed. Typed numbers are kept; the rest number in placement order.
+  - One SP series for spades and blinds (the prefix is a setting).
+  - Visible callout notes with a leader arrow (the Note tool), plus a one-click house wording callout for a selected point.
+  - Numbers frozen when a pack is approved; a valve added later takes the nearest number with a letter (v41a).
 
 ## Then: design change markups
 
@@ -46,7 +48,7 @@ The engineer's second reference is a tie-in redline, not a test pack: three as-b
 - [ ] **Bolted joint material in the take-off.** Flanges, gaskets and bolt sets, once the pipe class sheets are in.
 - [x] **Cross-sheet checks.** An off-sheet connector names the page of this drawing (or the other drawing) it continues on and the line it carries. GenSpec pairs it with the connector on that page pointing back and flags one with no matching end, pointing at its own page, or carrying a different line number (the kind of one digit slip seen in the reference). Flags show in the panel, as an amber outline in the studio (never exported) and in an "Off-sheet connections" list that joins the test pack.
 - [x] **Revision clouds per revision.** A markup added after the first issue records its revision and carries a triangle with the letter, clouded while that revision is current; when the next revision is issued the cloud goes and the triangle stays. A "Changes by revision" list groups the redline items and every later addition by revision, in plain words, and joins the test pack. Edits to an existing item and deletions are not tracked yet.
-- [ ] **Redline feeds the test pack.** New lines become test sections with their size and length, and tie-in welds become joints in the joint register.
+- [x] **Redline feeds the test pack.** Job setup lists the new lines on the redline; one click makes a line a test section with its size, length (from the new line list), standard outside diameter and STD wall, and puts the tie-ins, valves and joints on that line in the same section. If a line's size or length changes later, the card says the section differs and can update it. Tie-ins join the joint register: a flanged tie-in as a bolted joint, a welded, cold cut or hot tap tie-in as a weld with no gasket or bolts.
 
 ### Questions for the engineer: design change
 
