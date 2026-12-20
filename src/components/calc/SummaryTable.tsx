@@ -1,3 +1,4 @@
+import { Term } from '@/components/help/Term';
 import type { JobCalc } from '@/calc';
 import { fmtHours, fmtNumber } from '@/lib/format';
 import type { Job } from '@/model/types';
@@ -15,21 +16,21 @@ export function SummaryTable({ job, calc }: { job: Job; calc: JobCalc }) {
   const pumpName = calc.options.pump?.name ?? 'pump';
   const isWater = job.medium === 'inhibited water';
 
-  const headers: { label: string; unit?: string }[] = [
+  const headers: { label: string; unit?: string; term?: string }[] = [
     { label: 'Section' },
     { label: 'Length', unit: 'km' },
-    { label: 'Volume', unit: 'm³' },
-    ...(isWater ? [{ label: 'Fill time', unit: pumpName }] : []),
-    { label: 'P(HP)', unit: 'barg' },
-    { label: 'P(LP)', unit: 'barg' },
-    { label: 'Max allowable', unit: 'barg' },
-    { label: 'Margin', unit: 'bar' },
-    { label: 'Flag' },
+    { label: 'Volume', unit: 'm³', term: 'volume' },
+    ...(isWater ? [{ label: 'Fill time', unit: pumpName, term: 'fillTime' }] : []),
+    { label: 'P(HP)', unit: 'barg', term: 'testPressure' },
+    { label: 'P(LP)', unit: 'barg', term: 'testPressure' },
+    { label: 'Max allowable', unit: 'barg', term: 'maxAllowable' },
+    { label: 'Margin', unit: 'bar', term: 'margin' },
+    { label: 'Flag', term: 'flags' },
   ];
 
   return (
     <Card className="overflow-hidden" data-tour="calc-summary">
-      <CardHeader title="Summary" description="Select a section to jump to its full working." />
+      <CardHeader title="Summary" description="Select a section to jump to its full working. Click an underlined word for what it means." />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -39,7 +40,7 @@ export function SummaryTable({ job, calc }: { job: Job; calc: JobCalc }) {
                   key={h.label}
                   className={`whitespace-nowrap px-4 py-2.5 text-xs font-semibold text-muted first:pl-5 last:pr-5 ${i === 0 ? 'text-left' : i === headers.length - 1 ? 'text-center' : 'text-right'}`}
                 >
-                  {h.label}
+                  {h.term ? <Term id={h.term}>{h.label}</Term> : h.label}
                   {h.unit && <span className="ml-1 font-normal">({h.unit})</span>}
                 </th>
               ))}

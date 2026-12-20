@@ -1,3 +1,4 @@
+import { Term } from '@/components/help/Term';
 import { CircleAlert, Plus, Trash } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,7 +23,7 @@ import { useRules } from '@/store/settingsStore';
 const select =
   'h-9 w-full cursor-pointer rounded-md border border-line bg-surface px-2.5 text-sm text-ink outline-none hover:border-line-strong focus:border-primary focus:ring-2 focus:ring-primary/20';
 
-function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <label className={cx('block', className)}>
       <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</span>
@@ -34,16 +35,16 @@ function Field({ label, hint, children, className }: { label: string; hint?: Rea
 
 type NumericKey = Exclude<keyof TestSection, 'id' | 'name'>;
 
-const COLUMNS: { key: NumericKey; label: string; unit: string; min?: number; exclusiveMin?: boolean; width: string }[] = [
-  { key: 'nps', label: 'NPS', unit: 'in', min: 0, exclusiveMin: true, width: 'w-16' },
-  { key: 'odMm', label: 'OD', unit: 'mm', min: 0, exclusiveMin: true, width: 'w-20' },
-  { key: 'wtMm', label: 'WT', unit: 'mm', min: 0, exclusiveMin: true, width: 'w-16' },
+const COLUMNS: { key: NumericKey; label: string; unit: string; term?: string; min?: number; exclusiveMin?: boolean; width: string }[] = [
+  { key: 'nps', label: 'NPS', unit: 'in', term: 'nps', min: 0, exclusiveMin: true, width: 'w-16' },
+  { key: 'odMm', label: 'OD', unit: 'mm', term: 'od', min: 0, exclusiveMin: true, width: 'w-20' },
+  { key: 'wtMm', label: 'WT', unit: 'mm', term: 'wt', min: 0, exclusiveMin: true, width: 'w-16' },
   { key: 'lengthM', label: 'Length', unit: 'm', min: 0, exclusiveMin: true, width: 'w-24' },
-  { key: 'designPressureBarg', label: 'Design', unit: 'barg', min: 0, width: 'w-20' },
-  { key: 'maxAllowableTestBarg', label: 'Max test', unit: 'barg', min: 0, width: 'w-20' },
-  { key: 'highPointElevM', label: 'High pt EL', unit: 'm', width: 'w-20' },
-  { key: 'lowPointElevM', label: 'Low pt EL', unit: 'm', width: 'w-20' },
-  { key: 'holdHours', label: 'Hold', unit: 'h', min: 0, width: 'w-16' },
+  { key: 'designPressureBarg', label: 'Design', unit: 'barg', term: 'designPressure', min: 0, width: 'w-20' },
+  { key: 'maxAllowableTestBarg', label: 'Max test', unit: 'barg', term: 'maxAllowable', min: 0, width: 'w-20' },
+  { key: 'highPointElevM', label: 'High pt EL', unit: 'm', term: 'highLow', width: 'w-20' },
+  { key: 'lowPointElevM', label: 'Low pt EL', unit: 'm', term: 'highLow', width: 'w-20' },
+  { key: 'holdHours', label: 'Hold', unit: 'h', term: 'hold', min: 0, width: 'w-16' },
 ];
 
 export function JobSetupPage() {
@@ -88,7 +89,7 @@ export function JobSetupPage() {
             <Field label="Job number">
               <TextInput value={job.jobNo} aria-label="Job number" className="h-9 w-full font-mono" onChange={(jobNo) => updateJob(job.id, { jobNo })} />
             </Field>
-            <Field label="Test medium">
+            <Field label={<Term id="medium">Test medium</Term>}>
               <select className={select} value={job.medium} aria-label="Test medium" onChange={(e) => updateJob(job.id, { medium: e.target.value as Medium })}>
                 {MEDIA.map((m) => (
                   <option key={m} value={m}>
@@ -97,7 +98,7 @@ export function JobSetupPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Governing code" hint={<Link to="/settings" className="text-primary hover:underline">Test factors and hold periods in Settings</Link>}>
+            <Field label={<Term id="code">Governing code</Term>} hint={<Link to="/settings" className="text-primary hover:underline">Test factors and hold periods in Settings</Link>}>
               <select className={select} value={job.code} aria-label="Governing code" onChange={(e) => updateJob(job.id, { code: e.target.value as TestCode })}>
                 {TEST_CODES.map((c) => (
                   <option key={c} value={c}>
@@ -119,7 +120,7 @@ export function JobSetupPage() {
         <Card className="overflow-hidden">
           <CardHeader
             title="Test sections"
-            description="Each section is tested on its own. Edits flow straight into the calculations, lists, spread diagrams and test pack."
+            description="Each section is tested on its own. Edits flow straight into the calculations, lists, spread diagrams and test pack. Click an underlined heading for what it means."
             actions={
               <Button onClick={() => addSection(job.id)}>
                 <Plus size={15} />
@@ -137,10 +138,13 @@ export function JobSetupPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-muted">
-                    <th className="py-2.5 pr-2 pl-5">Section</th>
+                    <th className="py-2.5 pr-2 pl-5">
+                      <Term id="testSection">Section</Term>
+                    </th>
                     {COLUMNS.map((c) => (
                       <th key={c.key} className="px-1 py-2.5 whitespace-nowrap">
-                        {c.label} <span className="font-normal">({c.unit})</span>
+                        {c.term ? <Term id={c.term}>{c.label}</Term> : c.label}{' '}
+                        <span className="font-normal">({c.unit === 'barg' ? <Term id="barg">barg</Term> : c.unit})</span>
                       </th>
                     ))}
                     <th className="w-12" />

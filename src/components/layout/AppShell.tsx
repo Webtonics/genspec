@@ -4,6 +4,7 @@ import { Outlet, matchPath, useLocation } from 'react-router-dom';
 import { getJobPage } from '@/navigation';
 import { useJob } from '@/store/jobStore';
 import { DemoTour } from '../demo/DemoTour';
+import { HelpDrawer } from '../help/HelpDrawer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
@@ -43,6 +44,7 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <HelpDrawer />
       <DemoTour />
     </div>
   );

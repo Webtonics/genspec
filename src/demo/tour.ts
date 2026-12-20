@@ -139,3 +139,17 @@ export const useTour = create<TourState>()((set) => ({
 export function tourSteps(aiEnabled: boolean): TourStep[] {
   return TOUR_STEPS.filter((s) => !s.requiresAi || aiEnabled);
 }
+
+/**
+ * Start the guided demo. It runs on the demo export line job: if that was deleted, ask
+ * before restoring the two demo jobs. Returns false when the user said no.
+ */
+export function startDemoTour(): boolean {
+  const { jobs, resetDemoData } = useJobStore.getState();
+  if (!jobs.some((j) => j.id === JOB)) {
+    if (!window.confirm('The guided demo runs on the demo export line job, which is not here. Restore the two demo jobs?')) return false;
+    resetDemoData();
+  }
+  useTour.getState().start();
+  return true;
+}

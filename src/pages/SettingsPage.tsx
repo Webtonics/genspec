@@ -1,3 +1,4 @@
+import { PageHelpLink } from '@/components/help/HelpDrawer';
 import { RotateCcw } from 'lucide-react';
 import { NitrogenRulesCard, PressureRulesCard, PumpPresetsCard, TestCodeRulesCard } from '@/components/settings/RuleCards';
 import { HousePracticeCard } from '@/components/settings/HousePracticeCard';
@@ -27,7 +28,12 @@ export function SettingsPage() {
     <Page>
       <PageHeader
         title="Settings"
-        description={`Rule tables and presets behind every calculation. Values marked "${RULE_DEFAULT_LABEL}" are shipped defaults for an engineer to confirm before use.`}
+        description={
+          <>
+            Rule tables and presets behind every calculation. Values marked "{RULE_DEFAULT_LABEL}" are shipped defaults for an engineer to
+            confirm before use. <PageHelpLink className="ml-1 whitespace-nowrap" />
+          </>
+        }
         actions={
           <Button onClick={confirmResetRules} disabled={rulesAreDefault}>
             <RotateCcw size={15} />

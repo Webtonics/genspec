@@ -1,6 +1,7 @@
-import { ChevronRight, Menu } from 'lucide-react';
+import { ChevronRight, CircleHelp, Menu } from 'lucide-react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { cx } from '@/lib/cx';
+import { useHelp } from '@/help/helpStore';
 import { DASHBOARD_NAV, SETTINGS_NAV, getJobPage, jobPath } from '@/navigation';
 import { useJob, useJobStore } from '@/store/jobStore';
 import { useUiStore } from '@/store/uiStore';
@@ -26,6 +27,9 @@ export function Header() {
   const jobs = useJobStore((s) => s.jobs);
   const navOpen = useUiStore((s) => s.navOpen);
   const setNavOpen = useUiStore((s) => s.setNavOpen);
+  const helpOpen = useHelp((s) => s.open);
+  const openHelp = useHelp((s) => s.openHelp);
+  const closeHelp = useHelp((s) => s.close);
 
   // The header sits above the job routes, so read the job id from the URL directly.
   const jobMatch = matchPath('/jobs/:jobId/:page', pathname);
@@ -84,6 +88,22 @@ export function Header() {
           </label>
         )}
         <ModeToggle />
+        <button
+          type="button"
+          onClick={() => (helpOpen ? closeHelp() : openHelp('page'))}
+          aria-expanded={helpOpen}
+          aria-label="Help"
+          title="Help: guides, next steps and a word list (press ?)"
+          data-testid="help-button"
+          className={cx(
+            'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors sm:px-2.5',
+            'focus-visible:outline-2 focus-visible:outline-primary',
+            helpOpen ? 'border-primary/40 bg-primary/10 text-primary' : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-2',
+          )}
+        >
+          <CircleHelp size={15} />
+          <span className="max-sm:hidden">Help</span>
+        </button>
       </div>
     </header>
   );

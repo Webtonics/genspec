@@ -1,3 +1,5 @@
+import { GLOSSARY_BY_ID, MARKUP_TERM } from '@/help/glossary';
+import { useHelp } from '@/help/helpStore';
 import { Check, CircleAlert, CircleCheck, FileText, MessageSquarePlus, MessageSquareText, RotateCw, Sparkles, Trash, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/lib/cx';
@@ -342,6 +344,7 @@ function MarkupProperties({ job, markup }: { job: Job; markup: Markup }) {
           <X size={16} />
         </IconButton>
       </div>
+      <MarkupMeaning type={markup.type} />
 
       {markup.aiDraft && (
         <div className="rounded-lg border border-dashed border-ai-draft bg-ai-draft/5 p-3" data-testid="draft-banner">
@@ -783,5 +786,20 @@ export function PropertiesPanel({ job }: { job: Job }) {
       </div>
       <DrawingInfo job={job} />
     </aside>
+  );
+}
+
+/** One plain-English line on what the selected kind of markup is, with a link to the word list. */
+function MarkupMeaning({ type }: { type: MarkupType }) {
+  const showTerm = useHelp((st) => st.showTerm);
+  const entry = GLOSSARY_BY_ID[MARKUP_TERM[type]];
+  if (!entry) return null;
+  return (
+    <p className="rounded-md bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted ring-1 ring-line" data-testid="markup-meaning">
+      {entry.plain}{' '}
+      <button type="button" onClick={() => showTerm(entry.id)} className="cursor-pointer font-medium text-primary hover:underline">
+        More
+      </button>
+    </p>
   );
 }

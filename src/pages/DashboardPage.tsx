@@ -1,4 +1,4 @@
-import { FileStack, PenTool, PlayCircle, Plus, RotateCcw, Trash } from 'lucide-react';
+import { BookOpen, FileStack, ListChecks, PenTool, PlayCircle, Plus, RotateCcw, Trash, X } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { type Flag, calculateJob } from '@/calc';
@@ -6,7 +6,8 @@ import { Button, IconButton, buttonClass } from '@/components/ui/Button';
 import { FlagChip } from '@/components/ui/FlagChip';
 import { Page, PageHeader } from '@/components/ui/Page';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { useTour } from '@/demo/tour';
+import { startDemoTour } from '@/demo/tour';
+import { useHelp } from '@/help/helpStore';
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { MEDIUM_LABELS } from '@/model/options';
 import { DEMO_JOB_IDS } from '@/model/seed';
@@ -100,24 +101,70 @@ function JobCard({ job, flag, onDelete }: { job: Job; flag: Flag | null; onDelet
   );
 }
 
+/** Shown until closed: three ways in for someone new to pipeline testing or to GenSpec. */
+function GettingStarted() {
+  const dismissed = useHelp((s) => s.introDismissed);
+  const dismiss = useHelp((s) => s.dismissIntro);
+  const openHelp = useHelp((s) => s.openHelp);
+  if (dismissed) return null;
+  const ways = [
+    {
+      icon: PlayCircle,
+      title: 'Take the guided demo',
+      body: 'A short walk through every page on a sample job, with buttons that do each step for you.',
+      action: 'Start the demo',
+      run: startDemoTour,
+    },
+    {
+      icon: BookOpen,
+      title: 'Learn how a pipeline test works',
+      body: 'A five-minute read: why new pipes are tested, what happens on site, and where GenSpec fits in.',
+      action: 'Read the basics',
+      run: () => openHelp('basics'),
+    },
+    {
+      icon: ListChecks,
+      title: 'Look up a word',
+      body: 'Blind, barg, static head, line-up: every engineering word GenSpec uses, in plain English.',
+      action: 'Open the word list',
+      run: () => openHelp('glossary'),
+    },
+  ];
+  return (
+    <section className="relative mb-6 rounded-xl border border-primary/25 bg-primary/5 px-4 py-4 sm:px-5" data-testid="getting-started">
+      <IconButton aria-label="Hide this introduction" title="Hide. Help in the top bar has it all." className="absolute top-2.5 right-2.5" onClick={dismiss}>
+        <X size={16} />
+      </IconButton>
+      <h2 className="pr-10 text-base font-semibold text-ink">New to pipeline testing? Start here</h2>
+      <p className="mt-1 pr-10 text-sm text-muted">
+        You do not need to be an engineer to follow along. Help in the top bar explains every page, and underlined words show their meaning when clicked.
+      </p>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {ways.map((w) => (
+          <div key={w.title} className="flex flex-col rounded-lg bg-surface px-4 py-3.5 shadow-sm ring-1 ring-line">
+            <w.icon size={18} className="text-primary" />
+            <h3 className="mt-2 text-sm font-semibold text-ink">{w.title}</h3>
+            <p className="mt-1 flex-1 text-sm leading-relaxed text-muted">{w.body}</p>
+            <Button size="sm" className="mt-3 self-start" onClick={() => w.run()}>
+              {w.action}
+            </Button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const jobs = useJobStore((s) => s.jobs);
   const createJob = useJobStore((s) => s.createJob);
   const deleteJob = useJobStore((s) => s.deleteJob);
   const resetDemoData = useJobStore((s) => s.resetDemoData);
   const rules = useRules();
-  const startTour = useTour((s) => s.start);
   const navigate = useNavigate();
   const flags = useMemo(() => new Map(jobs.map((j) => [j.id, calculateJob(j, rules).worst])), [jobs, rules]);
 
   const newJob = () => navigate(jobPath(createJob().id, 'setup'));
-  const startDemo = () => {
-    if (!jobs.some((j) => j.id === DEMO_JOB_IDS.hydrotest)) {
-      if (!window.confirm('The guided demo runs on the demo export line job, which is not here. Restore the two demo jobs?')) return;
-      resetDemoData();
-    }
-    startTour();
-  };
   const confirmDelete = (job: Job) => {
     if (window.confirm(`Delete ${job.jobNo} "${job.title}"? This cannot be undone.`)) deleteJob(job.id);
   };
@@ -131,7 +178,7 @@ export function DashboardPage() {
         description="Pre-commissioning jobs for GPPSL. Each job is one data model: its drawings, markups, lists and calculations are all generated from it, so they always agree."
         actions={
           <>
-            <Button onClick={startDemo}>
+            <Button onClick={startDemoTour}>
               <PlayCircle size={16} />
               Demo mode
             </Button>
@@ -142,6 +189,8 @@ export function DashboardPage() {
           </>
         }
       />
+
+      <GettingStarted />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Jobs" value={jobs.length} />
