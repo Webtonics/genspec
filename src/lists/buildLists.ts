@@ -9,7 +9,7 @@ import { SHEET_CHECK_TONES, checkOffSheet } from '@/markup/crossSheet';
 import { isLineupValve } from '@/markup/lineup';
 import { ISOLATION_TYPES, isolatedTieIn, newLineAt } from '@/markup/ops';
 import { fittingSizeLabel, fmtSize } from '@/markup/shapes';
-import { compareRevisions, firstRevision } from '@/model/revision';
+import { type MarkupChange, compareRevisions, firstRevision, revisionChanges } from '@/model/revision';
 import { FITTING_LABELS, MARKUP_TYPE_LABELS, TIE_IN_TYPE_LABELS } from '@/model/options';
 import type { Job, Markup, MarkupType, TieInType, ValvePosition } from '@/model/types';
 import { LIST_BY_KEY, type ListColumn, type ListKey } from './definitions';
@@ -31,6 +31,10 @@ export type ListRow = {
   defaulted: Record<string, boolean>;
   /** Status colouring for derived cells. */
   tones: Record<string, Tone>;
+  /** Row key where one markup has several rows (the changes by revision list). Unset: the markup id. */
+  key?: string;
+  /** A record of an earlier edit or deletion rather than the live markup, so it is read only. */
+  record?: MarkupChange['kind'];
 };
 
 export type Lists = Record<ListKey, ListRow[]>;
@@ -110,6 +114,30 @@ function changeDescription(m: Markup): string {
     default:
       return `${MARKUP_TYPE_LABELS[m.type]} added`;
   }
+}
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A row of the changes by revision list for an edit or deletion of an issued markup. */
+function changeRow(c: MarkupChange): ListRow {
+  const m = c.markup;
+  const label = m.type === 'fitting' ? FITTING_LABELS[m.fitting ?? 'reducer'] : MARKUP_TYPE_LABELS[m.type];
+  return {
+    markup: m,
+    key: `${c.kind}:${c.rev}:${m.id}`,
+    record: c.kind,
+    values: {
+      no: '',
+      rev: c.rev,
+      tag: m.tag,
+      change: c.kind === 'deleted' ? `${label} deleted` : capitalise(c.what.join('; ')),
+      sheet: `Page ${m.page}`,
+      notes: '',
+    },
+    defaults: {},
+    defaulted: {},
+    tones: {},
+  };
 }
 
 /** Tie-ins made by welding, listed in the joint register as welds rather than bolted joints. */
@@ -290,10 +318,13 @@ export function buildLists(job: Job, fields: FieldsByMarkup, calc: JobCalc, toda
       derived: takeOffItem(m, fields),
     })),
 
-    // Oldest revision first; within one, in markup type order.
-    revisions: rowsFor('revisions', (m) => ({
-      derived: { rev: m.rev ?? firstRevision(job), change: changeDescription(m), sheet: `Page ${m.page}` },
-    }))
+    // Oldest revision first; within one, additions in markup type order, then edits, then deletions.
+    revisions: [
+      ...rowsFor('revisions', (m) => ({
+        derived: { rev: m.rev ?? firstRevision(job), change: changeDescription(m), sheet: `Page ${m.page}` },
+      })),
+      ...revisionChanges(job).map(changeRow),
+    ]
       .map((row, i) => ({ row, i }))
       .sort((a, b) => compareRevisions(a.row.values.rev, b.row.values.rev) || a.i - b.i)
       .map(({ row }, i) => ({ ...row, values: { ...row.values, no: String(i + 1) } })),

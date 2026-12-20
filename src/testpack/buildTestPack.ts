@@ -15,12 +15,12 @@ import { fmtDate, fmtHours, fmtMinutes, fmtNumber, fmtValue } from '@/lib/format
 import { type FieldsByMarkup, buildLists, displayValue } from '@/lists/buildLists';
 import { LIST_DEFS } from '@/lists/definitions';
 import { MARKUP_TYPE_LABELS, MEDIUM_LABELS } from '@/model/options';
-import { revisionMarks, revisionRows } from '@/model/revision';
+import { deletedMarks, revisionMarks, revisionRows } from '@/model/revision';
 import type { Job, MarkupType } from '@/model/types';
 import { RULE_DEFAULT_LABEL, type RuleSet } from '@/rules';
 import { type TitleBlockSettings, documentNumber } from '@/rules/titleBlock';
 import { prepareSheets, rotatedPlacement } from './drawingSource';
-import { drawMarkups, haloText, revisionMark, revisionTriangle } from './markupPdf';
+import { deletedMark, drawMarkups, haloText, revisionMark, revisionTriangle } from './markupPdf';
 import { COLORS, Canvas, type Fonts, hex } from './pdfKit';
 import { cloudPath } from '@/markup/geometry';
 import { type HouseStyle, PLAIN_STYLE, houseStyle, scopeLegend } from '@/markup/houseStyle';
@@ -416,6 +416,7 @@ class PackBuilder {
     );
     const sectionNames = new Map(job.sections.map((s) => [s.id, s.name]));
     const marks = revisionMarks(job);
+    const deleted = deletedMarks(job);
 
     embedded.forEach((emb, k) => {
       const i = pageNos[k] - 1;
@@ -432,6 +433,10 @@ class PackBuilder {
       for (const mark of marks) {
         const m = pageMarkups.find((x) => x.id === mark.markupId);
         if (m) revisionMark(cv, m, { x: 0, y: 0 }, mark.rev, mark.cloud, scale);
+      }
+      // Where markups were deleted in the current revision.
+      for (const d of deleted) {
+        if (d.markup.page === i + 1) deletedMark(cv, d.markup, { x: 0, y: 0 }, d.rev, scale);
       }
       this.drawingBand(cv, h, i + 1, sheets.length, pageMarkups);
     });

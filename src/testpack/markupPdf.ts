@@ -214,3 +214,14 @@ export function revisionMark(cv: Canvas, m: Markup, origin: Point, rev: string, 
   if (cloud) cv.path(cloudPath(pts, true, 9), origin.x, origin.y, { stroke: COLORS.markup, width: 1.4 });
   revisionTriangle(cv, origin.x + pts[1].x + 4, origin.y + pts[1].y - 4, rev, 14);
 }
+
+/** Where a markup was deleted in the current revision: a cloud with the triangle, and its tag struck through. */
+export function deletedMark(cv: Canvas, m: Markup, origin: Point, rev: string, scale = 1) {
+  revisionMark(cv, m, origin, rev, true, scale);
+  const pts = revisionCloudCorners(m, 9, scale);
+  const cx = origin.x + (pts[0].x + pts[2].x) / 2;
+  const cy = origin.y + (pts[0].y + pts[2].y) / 2;
+  const half = cv.measure(m.tag, 7, 'bold') / 2 + 1.5;
+  cv.text(m.tag, cx, cy + 2.5, { size: 7, font: 'bold', color: COLORS.markup, align: 'center' });
+  cv.line(cx - half, cy, cx + half, cy, { color: COLORS.markup, width: 0.9 });
+}

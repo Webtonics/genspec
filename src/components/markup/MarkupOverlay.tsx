@@ -24,7 +24,7 @@ import {
 import { symbolScale } from '@/markup/sheet';
 import { markupBounds, removalBox, revisionCloudCorners, rotatedBox } from '@/markup/symbols';
 import { previewTag } from '@/markup/tags';
-import { revisionMarks } from '@/model/revision';
+import { deletedMarks, revisionMarks } from '@/model/revision';
 import type { Job, Markup, Point } from '@/model/types';
 import type { PageSize } from '@/pdf/usePdf';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
@@ -546,7 +546,9 @@ export function MarkupOverlay({
         const ty = pts[1].y - 4;
         return (
           <g key={c.markupId} pointerEvents="none" data-revision-mark={c.rev} {...(c.cloud ? { 'data-revision-cloud': c.rev } : {})}>
-            <title>{c.comment ? `Rev ${c.rev} client comment: ${c.comment}` : `Added in revision ${c.rev}`}</title>
+            <title>
+              {c.comment ? `Rev ${c.rev} client comment: ${c.comment}` : c.change ? `Changed in revision ${c.rev}: ${c.change}` : `Added in revision ${c.rev}`}
+            </title>
             {c.cloud && <path d={cloudPath(pts, true, 9)} fill="none" className="stroke-markup" strokeWidth={1.4} />}
             <polygon points={`${tx},${ty - 8.1} ${tx + 7},${ty + 4} ${tx - 7},${ty + 4}`} className="fill-sheet stroke-markup" strokeWidth={1.3} />
             <text x={tx} y={ty + 2.6} textAnchor="middle" fontSize={7} fontWeight={700} className="fill-markup">
@@ -555,6 +557,31 @@ export function MarkupOverlay({
           </g>
         );
       })}
+      {deletedMarks(job)
+        .filter((d) => d.markup.page === pageNumber)
+        .map(({ rev, markup: m }) => {
+          // Where a markup was deleted in this revision: cloud, triangle and its tag struck through.
+          const pts = revisionCloudCorners(m, 9, scale);
+          const tx = pts[1].x + 4;
+          const ty = pts[1].y - 4;
+          const cx = (pts[0].x + pts[2].x) / 2;
+          const cy = (pts[0].y + pts[2].y) / 2;
+          const half = m.tag.length * 2.3 + 1.5;
+          return (
+            <g key={`deleted-${m.id}`} pointerEvents="none" data-deleted-mark={m.tag}>
+              <title>{`${m.tag} deleted in revision ${rev}`}</title>
+              <path d={cloudPath(pts, true, 9)} fill="none" className="stroke-markup" strokeWidth={1.4} />
+              <polygon points={`${tx},${ty - 8.1} ${tx + 7},${ty + 4} ${tx - 7},${ty + 4}`} className="fill-sheet stroke-markup" strokeWidth={1.3} />
+              <text x={tx} y={ty + 2.6} textAnchor="middle" fontSize={7} fontWeight={700} className="fill-markup">
+                {rev}
+              </text>
+              <text x={cx} y={cy + 2.5} textAnchor="middle" fontSize={7} fontWeight={700} className="fill-markup">
+                {m.tag}
+              </text>
+              <line x1={cx - half} y1={cy} x2={cx + half} y2={cy} className="stroke-markup" strokeWidth={0.9} />
+            </g>
+          );
+        })}
       {draftLayer}
       {ghost}
     </svg>

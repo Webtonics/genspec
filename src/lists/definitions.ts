@@ -371,10 +371,10 @@ export const LIST_DEFS: ListDef[] = [
     sheetName: 'Changes by revision',
     fileSlug: 'Changes-by-revision',
     description:
-      'What each revision changes on the drawing: the redline items, and anything added after the first issue. Items added after the first issue carry a triangle with their revision letter, clouded while that revision is current.',
+      'What each revision changes on the drawing: the redline items, anything added after the first issue, and what later revisions edited or deleted. Items added or edited after the first issue carry a triangle with their revision letter, clouded while that revision is current; a deleted item leaves a cloud with its tag struck through.',
     types: Object.keys(MARKUP_TYPE_LABELS) as MarkupType[],
     include: (m) => isDesignChangeType(m.type) || Boolean(m.isNew) || Boolean(m.rev),
-    empty: 'No changes yet. Redline items, and anything added after the first issue, are listed here by revision.',
+    empty: 'No changes yet. Redline items, and anything added, edited or deleted after the first issue, are listed here by revision.',
     columns: [no, readonly('rev', 'Rev', 6), tag('Item'), readonly('change', 'Change', 44), readonly('sheet', 'Sheet', 8), notes],
   },
 ];

@@ -266,6 +266,26 @@ describe('design change lists', () => {
     expect(byTag('MV-101')).toBeUndefined();
   });
 
+  it('adds what a later revision edited or deleted, as read only records after its additions', () => {
+    const mv101 = redline.markups.find((m) => m.tag === 'MV-101')!;
+    const edited = updateMarkup(
+      redline.markups.filter((m) => m.id !== tieIn2),
+      mv101.id,
+      { valvePosition: 'locked closed' },
+    );
+    const now = createMarkup(edited, { type: 'drain', page: 1, points: [{ x: 40, y: 40 }], rev: 'B' }).markups;
+    const job4: Job = { ...redline, revision: 'B', markups: now, issued: [{ rev: 'A', at: '2026-11-20T09:00:00.000Z', markups: redline.markups }] };
+    const rows = buildLists(job4, fields, calculateJob(job4, makeDefaultRules()), TODAY).revisions;
+    expect(rows.slice(-3).map((r) => [r.values.rev, r.values.tag, r.values.change, r.record])).toEqual([
+      ['B', 'D1', 'Drain added', undefined],
+      ['B', 'MV-101', `Now locked closed, was ${mv101.valvePosition}`, 'edited'],
+      ['B', 'TI-02', 'Tie-in point deleted', 'deleted'],
+    ]);
+    expect(value(rows, 'no')).toEqual(rows.map((_, i) => String(i + 1)));
+    // One markup can have several rows, so each row has its own key.
+    expect(new Set(rows.map((r) => r.key ?? r.markup.id)).size).toBe(rows.length);
+  });
+
   it('edits size and tie-in type on the markup, and a DBB test position on the drawing', () => {
     const tie = redline.markups.find((m) => m.id === tieIn)!;
     expect(editTarget('tieIns', col('tieIns', 'size'), tie)).toEqual({ kind: 'markup', field: 'size' });

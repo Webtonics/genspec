@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { compareRevisions, currentRevisionComments, firstRevision, nextRevision, revisionMarks, revisionRows, revisionStamp } from './revision';
+import {
+  compareRevisions,
+  currentRevisionComments,
+  deletedMarks,
+  firstRevision,
+  issueSnapshot,
+  markupEdits,
+  nextRevision,
+  revisionChanges,
+  revisionMarks,
+  revisionRows,
+  revisionStamp,
+} from './revision';
 import { makeDemoJobs } from './seed';
-import type { Markup } from './types';
+import type { Job, Markup } from './types';
 
 describe('nextRevision', () => {
   it.each([
@@ -78,5 +90,74 @@ describe('revision marks on markups', () => {
       ],
     });
     expect(marks).toEqual([{ markupId: 'b', rev: 'C', cloud: true, comment: 'Move B2' }]);
+  });
+});
+
+describe('edits and deletions after an issue', () => {
+  const job = makeDemoJobs()[0];
+  const mk = (id: string, o: Partial<Markup> = {}): Markup => ({ id, type: 'blind', page: 1, points: [{ x: 100, y: 100 }], tag: id.toUpperCase(), ...o });
+  const valve = (id: string, o: Partial<Markup> = {}) => mk(id, { type: 'valve', valvePosition: 'open', ...o });
+
+  it('describes what changed in plain words', () => {
+    const v = valve('mv1');
+    expect(markupEdits(v, { ...v }, job)).toEqual([]);
+    // A nudge within two points is not a move.
+    expect(markupEdits(v, { ...v, points: [{ x: 101, y: 101 }] }, job)).toEqual([]);
+    expect(markupEdits(v, { ...v, tag: 'MV-9', points: [{ x: 140, y: 100 }], valvePosition: 'closed' }, job)).toEqual([
+      'tag changed from MV1',
+      'moved',
+      'now closed, was open',
+    ]);
+    const line = mk('nl', { type: 'newLine', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], size: '12' });
+    expect(markupEdits(line, { ...line, points: [...line.points, { x: 100, y: 50 }], size: '16' }, job)).toEqual(['redrawn', 'size 12" to 16"']);
+    const section = job.sections[0];
+    expect(markupEdits(v, { ...v, sectionId: section.id, notes: 'Check the flange' }, job)).toEqual([`now in ${section.name}`, 'notes changed']);
+  });
+
+  it('does not count a line-up number written on at approval, only a changed one', () => {
+    const v = valve('mv1');
+    expect(markupEdits(v, { ...v, lineupNo: 'v1' }, job)).toEqual([]);
+    expect(markupEdits({ ...v, lineupNo: 'v1' }, { ...v, lineupNo: 'v2' }, job)).toEqual(['line-up number v1 to v2']);
+  });
+
+  // Issued at A, then at B (a valve closed, another deleted, a drain added), now at C.
+  const atA = [valve('mv1'), valve('mv2'), mk('sp1')];
+  const atB = [valve('mv1', { valvePosition: 'closed' }), mk('sp1'), mk('d1', { type: 'drain', rev: 'B' })];
+  const atC = [valve('mv1', { valvePosition: 'closed', points: [{ x: 300, y: 100 }] }), mk('d1', { type: 'drain', rev: 'B' }), valve('draft', { aiDraft: true })];
+  const revC: Job = {
+    ...job,
+    revision: 'C',
+    markups: atC,
+    issued: [
+      { rev: 'A', at: '2026-11-12T16:00:00.000Z', markups: atA },
+      { rev: 'B', at: '2026-11-20T09:00:00.000Z', markups: atB },
+    ],
+  };
+
+  it('compares each revision with the markups as the one before it was issued', () => {
+    const changes = revisionChanges(revC).map((c) => [c.rev, c.kind, c.markup.tag, c.kind === 'edited' ? c.what.join('; ') : '']);
+    expect(changes).toEqual([
+      ['B', 'edited', 'MV1', 'now closed, was open'],
+      ['B', 'deleted', 'MV2', ''],
+      ['C', 'edited', 'MV1', 'moved'],
+      ['C', 'deleted', 'SP1', ''],
+    ]);
+    // Without the issued markups there is nothing to compare with.
+    expect(revisionChanges({ ...revC, issued: undefined })).toEqual([]);
+  });
+
+  it('marks an edited markup with the latest revision that changed it', () => {
+    expect(revisionMarks(revC)).toEqual([
+      { markupId: 'd1', rev: 'B', cloud: false },
+      { markupId: 'mv1', rev: 'C', cloud: true, change: 'moved' },
+    ]);
+  });
+
+  it('clouds where a markup was, only while the revision that deleted it is current', () => {
+    expect(deletedMarks(revC).map((d) => [d.rev, d.markup.tag])).toEqual([['C', 'SP1']]);
+  });
+
+  it('keeps the issued markups without AI drafts', () => {
+    expect(issueSnapshot(revC, '2026-12-01T09:00:00.000Z')).toEqual({ rev: 'C', at: '2026-12-01T09:00:00.000Z', markups: atC.slice(0, 2) });
   });
 });

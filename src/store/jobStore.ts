@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { freezeLineup, jobLineupNumbers } from '@/markup/lineup';
 import { makeJob, makeSection, nextSectionName } from '@/model/factory';
-import { nextRevision } from '@/model/revision';
+import { issueSnapshot, nextRevision } from '@/model/revision';
 import { DEMO_JOB_IDS, makeDemoJobs } from '@/model/seed';
 import type { Job, TestSection } from '@/model/types';
 import { JOB_STORE_VERSION, migrateJobState } from './migrations';
@@ -125,6 +125,8 @@ export const useJobStore = create<JobState>()(
             const rev = nextRevision(j.revision);
             return {
               ...j,
+              // What the client reviewed, so the next revision's edits and deletions can be shown.
+              issued: [...(j.issued ?? []), issueSnapshot(j, at)],
               revision: rev,
               status: 'FOR REVIEW',
               history: [...(j.history ?? []), { kind: 'comment', rev, at, text: comment, ...(markupId ? { markupId } : {}) }],

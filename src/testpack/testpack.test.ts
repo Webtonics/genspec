@@ -272,6 +272,25 @@ describe('a markup added after the first issue', () => {
   });
 });
 
+describe('a markup edited or deleted after the first issue', () => {
+  it('lists the edit and the deletion, and prints the deleted tag where it was', async () => {
+    const base = markedUpJob();
+    const b2 = base.markups.filter((m) => m.type === 'blind')[1];
+    const valve = base.markups.find((m) => m.type === 'valve')!;
+    const markups = updateMarkup(
+      base.markups.filter((m) => m.id !== b2.id),
+      valve.id,
+      { valvePosition: 'locked open' },
+    );
+    const pack = await build({ ...base, revision: 'B', markups, issued: [{ rev: 'A', at: '2026-11-12T16:00:00.000Z', markups: base.markups }] });
+    const texts = await pageTexts(pack.bytes);
+    const list = texts[pack.parts.find((p) => p.title === 'Changes by revision')!.firstPage - 1];
+    expect(list).toMatch(new RegExp(`B\\s+MV-101\\s+Now locked open, was ${valve.valvePosition}`));
+    expect(list).toMatch(/B\s+B2\s+Blind deleted/);
+    expect(texts[1]).toContain(b2.tag);
+  });
+});
+
 describe('a test that spans both sheets of the drawing', () => {
   it('includes each sheet that carries markups, in order', async () => {
     const base = markedUpJob();

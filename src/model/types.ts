@@ -52,7 +52,15 @@ export type Job = {
   createdAt?: string;
   /** Client comments and approvals, oldest first. Feeds the revision table and revision clouds. */
   history?: RevisionEvent[];
+  /**
+   * The markups as each revision was issued, oldest first, kept when a client comment moves
+   * the job to the next revision. Comparing them shows what later revisions edited or deleted.
+   */
+  issued?: IssuedRevision[];
 };
+
+/** The markups as they stood at a revision when the next one was started. */
+export type IssuedRevision = { rev: string; at: string; markups: Markup[] };
 
 /**
  * A client comment raises the revision letter and sends the job back for review;

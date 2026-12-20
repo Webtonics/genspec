@@ -17,7 +17,7 @@ const CELL =
 
 /** Write one cell: markup fields through undo history, list fields to the list store. */
 function writeCell(job: Job, def: ListDef, col: ListColumn, row: ListRow, value: string) {
-  const target = editTarget(def.key, col, row.markup);
+  const target = row.record ? null : editTarget(def.key, col, row.markup);
   if (!target) return;
   if (target.kind === 'markup') {
     const patch =
@@ -73,6 +73,15 @@ function Cell({ job, def, col, row }: { job: Job; def: ListDef; col: ListColumn;
   const label = `${col.header} for ${row.values.tag}`;
   const muted = row.defaulted[col.key] ? 'text-muted' : '';
   const commit = (v: string) => writeCell(job, def, col, row, v);
+
+  // An earlier edit or deletion is a record: shown, not edited.
+  if (row.record && col.kind !== 'index' && col.kind !== 'readonly') {
+    return (
+      <span className={cx('block whitespace-nowrap px-2 text-sm text-ink', col.kind === 'tag' && 'font-mono text-[13px] font-semibold')}>
+        {displayValue(col, row, job)}
+      </span>
+    );
+  }
 
   switch (col.kind) {
     case 'index':
@@ -185,21 +194,29 @@ export function ListTable({ job, def, rows }: { job: Job; def: ListDef; rows: Li
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.markup.id} className="border-b border-line last:border-0 hover:bg-surface-2/60" data-tag={row.values.tag}>
+            <tr
+              key={row.key ?? row.markup.id}
+              className="border-b border-line last:border-0 hover:bg-surface-2/60"
+              data-tag={row.values.tag}
+              {...(row.record ? { 'data-record': row.record } : {})}
+            >
               {def.columns.map((col) => (
                 <td key={col.key} className="px-1 py-1 align-middle">
                   <Cell job={job} def={def} col={col} row={row} />
                 </td>
               ))}
               <td className="px-1 py-1 text-center">
-                <Link
-                  to={`${jobPath(job.id, 'markup')}?focus=${encodeURIComponent(row.markup.id)}`}
-                  title={`Show ${row.values.tag} on the drawing`}
-                  aria-label={`Show ${row.values.tag} on the drawing`}
-                  className="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-primary"
-                >
-                  <Crosshair size={15} />
-                </Link>
+                {/* A deleted markup has nothing left to show. */}
+                {job.markups.some((m) => m.id === row.markup.id) && (
+                  <Link
+                    to={`${jobPath(job.id, 'markup')}?focus=${encodeURIComponent(row.markup.id)}`}
+                    title={`Show ${row.values.tag} on the drawing`}
+                    aria-label={`Show ${row.values.tag} on the drawing`}
+                    className="inline-grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-primary"
+                  >
+                    <Crosshair size={15} />
+                  </Link>
+                )}
               </td>
             </tr>
           ))}
