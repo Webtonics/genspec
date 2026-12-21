@@ -25,6 +25,11 @@ function RuleRow({ label, help, input, status }: { label: ReactNode; help: React
   );
 }
 
+/** Column heading repeated inside each block on narrow screens, where the table header is hidden. */
+function MobileLabel({ children }: { children: ReactNode }) {
+  return <div className="mb-1 text-xs font-semibold text-muted xl:hidden">{children}</div>;
+}
+
 const holdText = (minutes: number | null) => (minutes === null ? 'per client' : fmtMinutes(minutes));
 
 export function TestCodeRulesCard() {
@@ -37,9 +42,10 @@ export function TestCodeRulesCard() {
         title="Test code rules"
         description="Minimum test pressure at the high point is the factor times the design pressure. The hold period is checked against the minimum."
       />
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
+      {/* A table on wide screens; on phones and tablets each code stacks as its own block. */}
+      <div className="xl:overflow-x-auto">
+        <table className="block w-full text-sm xl:table">
+          <thead className="hidden xl:table-header-group">
             <tr className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-muted">
               <th className="py-2.5 pr-4 pl-5">Code</th>
               <th className="px-4 py-2.5">
@@ -52,20 +58,27 @@ export function TestCodeRulesCard() {
               <th className="py-2.5 pr-5 pl-4">Status</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block xl:table-row-group">
             {TEST_CODES.map((code) => {
               const rule = rules[code];
               const def = DEFAULT_RULES.testCodes[code];
               const isDefault = rule.factor === def.factor && rule.minHoldMinutes === def.minHoldMinutes;
               const label = TEST_CODE_LABELS[code];
-              const scope = label.startsWith(code) ? label.slice(code.length).trim() : '';
+              // "ASME B31.3 (process piping)" gives "(process piping)"; "Client specification" gives nothing.
+              const scope = label.startsWith(`${code} `) ? label.slice(code.length).trim() : '';
               return (
-                <tr key={code} className="border-b border-line align-top last:border-0">
-                  <td className="py-3 pr-4 pl-5">
+                <tr
+                  key={code}
+                  className="grid grid-cols-2 gap-x-3 gap-y-3 border-b border-line px-4 py-4 align-top last:border-0 xl:table-row xl:p-0"
+                >
+                  <td className="col-span-2 block xl:table-cell xl:py-3 xl:pr-4 xl:pl-5">
                     <div className="font-medium whitespace-nowrap text-ink">{code}</div>
                     {scope && <div className="text-xs text-muted">{scope}</div>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="block xl:table-cell xl:px-4 xl:py-3">
+                    <MobileLabel>
+                      <Term id="testFactor">Test factor</Term>
+                    </MobileLabel>
                     <NumberInput
                       value={rule.factor}
                       allowEmpty
@@ -74,11 +87,14 @@ export function TestCodeRulesCard() {
                       suffix="× design"
                       placeholder="Enter"
                       aria-label={`${code} test factor`}
-                      className="w-32"
+                      className="w-full max-w-32 xl:w-32"
                       onChange={(factor) => setRule(code, { factor })}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="block xl:table-cell xl:px-4 xl:py-3">
+                    <MobileLabel>
+                      <Term id="hold">Minimum hold</Term>
+                    </MobileLabel>
                     <NumberInput
                       value={rule.minHoldMinutes}
                       allowEmpty
@@ -86,15 +102,17 @@ export function TestCodeRulesCard() {
                       suffix="min"
                       placeholder="Per client"
                       aria-label={`${code} minimum hold in minutes`}
-                      className="w-32"
+                      className="w-full max-w-32 xl:w-32"
                       onChange={(minHoldMinutes) => setRule(code, { minHoldMinutes })}
                     />
                     {rule.minHoldMinutes !== null && rule.minHoldMinutes >= 60 && (
                       <div className="mt-1 text-xs text-muted">= {fmtMinutes(rule.minHoldMinutes)}</div>
                     )}
                   </td>
-                  <td className="max-w-72 px-4 py-3 text-xs leading-relaxed text-muted">{def.basis}</td>
-                  <td className="py-3 pr-5 pl-4">
+                  <td className="col-span-2 block text-xs leading-relaxed text-muted xl:table-cell xl:max-w-72 xl:px-4 xl:py-3">
+                    {def.basis}
+                  </td>
+                  <td className="col-span-2 block xl:table-cell xl:py-3 xl:pr-5 xl:pl-4">
                     <RuleStatus
                       isDefault={isDefault}
                       missing={rule.factor === null ? 'Enter from client spec' : undefined}

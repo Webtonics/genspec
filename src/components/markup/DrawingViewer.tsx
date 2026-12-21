@@ -457,8 +457,9 @@ function StatusBar() {
         : toolDef(tool, toolSet).hint;
 
   return (
-    <div className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-3 text-xs text-muted sm:px-4">
-      <span className="truncate">
+    <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-3 text-xs leading-snug text-muted sm:h-8 sm:px-4">
+      {/* Two lines on phones so the hint is not cut short; the bar keeps one height so the drawing does not jump. */}
+      <span className="line-clamp-2 min-w-0 sm:line-clamp-1">
         <span className="font-semibold text-ink">
           {tool === 'select' || tool === 'pan' ? toolDef(tool).label : <Term id={MARKUP_TERM[tool]}>{toolDef(tool).label}</Term>}:
         </span>{' '}

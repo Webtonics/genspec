@@ -52,14 +52,14 @@ export function Header() {
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
         {job && jobPage ? (
           <>
-            <Crumb to="/" className="max-sm:hidden">
+            <Crumb to="/" className="max-xl:hidden">
               Jobs
             </Crumb>
-            <Sep className="max-sm:hidden" />
-            <Crumb to={jobPath(job.id, 'setup')} className="max-sm:hidden">
+            <Sep className="max-xl:hidden" />
+            <Crumb to={jobPath(job.id, 'setup')} className="max-xl:hidden">
               {job.jobNo}
             </Crumb>
-            <Sep className="max-sm:hidden" />
+            <Sep className="max-xl:hidden" />
             <Crumb>{jobPage.label}</Crumb>
           </>
         ) : pathname.startsWith(SETTINGS_NAV.path) ? (

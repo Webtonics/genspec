@@ -58,7 +58,7 @@ export function SummaryTable({ job, calc }: { job: Job; calc: JobCalc }) {
                       onClick={() =>
                         document.getElementById(sectionAnchor(section.id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                       }
-                      className="cursor-pointer font-mono text-xs font-semibold text-primary hover:underline"
+                      className="cursor-pointer font-mono text-xs font-semibold whitespace-nowrap text-primary hover:underline"
                     >
                       {section.name}
                     </button>
