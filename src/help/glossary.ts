@@ -423,6 +423,13 @@ export const GLOSSARY: GlossaryEntry[] = [
     related: ['packing', 'purgeRoute'],
   },
   {
+    id: 'oxygenTarget',
+    term: 'Oxygen target',
+    plain:
+      'The purge carries on until the gas coming out of the far end has less oxygen in it than this, measured with a gas analyser. Below it, nothing in the pipe can catch fire.',
+    related: ['nitrogenPurge'],
+  },
+  {
     id: 'packing',
     term: 'Nitrogen packing',
     plain: 'Leaving the pipe full of nitrogen at a small pressure, so air and moisture cannot get back in before the line is used.',

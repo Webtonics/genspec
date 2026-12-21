@@ -11,6 +11,15 @@ Loading the engineer's TP1 reference markup (a three sheet nitrogen test pack, m
 - [x] Mark up for me works on sheets with no text layer (scans, or text drawn as outlines): the AI gives an estimated spot, which is snapped to the pipe and flagged "check it".
 - [ ] Run Mark up for me on the TP1 sheets with no text layer and judge how close the estimated spots land.
 
+## Help for readers who are not engineers
+
+So someone with no piping background can follow a job from start to finish.
+
+- [x] **Help panel on every screen** (Help in the top bar, or the ? key): a guide to the current page (what it is for, steps, what to watch out for), a checklist for the current job that ticks itself off from what the job holds, a five-minute read on how a pipeline test works, and a searchable plain-English word list.
+- [x] **Getting started card** on the dashboard: the guided demo, the basics, or the word list.
+- [x] **Words that explain themselves.** Dotted-underline headings on Job setup, Calculations, Lists, Spread diagrams and Settings, and the tool name in the Markup studio's hint bar, open a short meaning when clicked. The Markup studio panel says what the selected item is.
+- [ ] Engineer to read the help text (`src/help/glossary.ts` and `src/help/guides.ts`) and correct anything simplified too far, for example the B31.8 test factor, which depends on the location class.
+
 ## Next: house practice knowledgebase
 
 Teach GenSpec how this business marks up a test pack, so its drawings and the AI's suggestions match what their engineers produce.

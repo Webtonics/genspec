@@ -1,3 +1,5 @@
+import { Term } from '@/components/help/Term';
+import { MARKUP_TERM } from '@/help/glossary';
 import { Check, LoaderCircle, Shapes, Trash, Undo2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { calculateJob } from '@/calc';
@@ -457,7 +459,10 @@ function StatusBar() {
   return (
     <div className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-3 text-xs text-muted sm:px-4">
       <span className="truncate">
-        <span className="font-semibold text-ink">{toolDef(tool).label}:</span> {hint}
+        <span className="font-semibold text-ink">
+          {tool === 'select' || tool === 'pan' ? toolDef(tool).label : <Term id={MARKUP_TERM[tool]}>{toolDef(tool).label}</Term>}:
+        </span>{' '}
+        {hint}
       </span>
       <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
         {cursor && <span className="max-sm:hidden">{`x ${cursor.x.toFixed(1)}  y ${cursor.y.toFixed(1)} pt  ·  `}</span>}

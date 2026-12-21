@@ -1,3 +1,4 @@
+import { Term } from '@/components/help/Term';
 import { Download, FileImage, LoaderCircle, Maximize2, Minimize2 } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { JobPageHeader } from '@/components/JobPageHeader';
@@ -19,7 +20,7 @@ import { DIAGRAM_PALETTES } from '@/symbols';
 const control =
   'h-8 w-full cursor-pointer rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none hover:border-line-strong focus:border-primary focus:ring-2 focus:ring-primary/20';
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+function Field({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</span>
@@ -29,7 +30,7 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ label, checked, onChange }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm text-ink">
       {label}
@@ -152,9 +153,9 @@ export function SpreadDiagramPage() {
                   </select>
                 </Field>
                 <div className="border-t border-line pt-2">
-                  <Toggle label="Inhibitor dosing" checked={f.inhibitorDosing} onChange={(v) => set({ flooding: { ...f, inhibitorDosing: v } })} />
-                  <Toggle label="Fill behind a pig" checked={f.pigs} onChange={(v) => set({ flooding: { ...f, pigs: v } })} />
-                  <Toggle label="Pressure and temperature recorders" checked={f.recorders} onChange={(v) => set({ flooding: { ...f, recorders: v } })} />
+                  <Toggle label={<Term id="inhibitedWater">Inhibitor dosing</Term>} checked={f.inhibitorDosing} onChange={(v) => set({ flooding: { ...f, inhibitorDosing: v } })} />
+                  <Toggle label={<Term id="pig">Fill behind a pig</Term>} checked={f.pigs} onChange={(v) => set({ flooding: { ...f, pigs: v } })} />
+                  <Toggle label={<Term id="recorder">Pressure and temperature recorders</Term>} checked={f.recorders} onChange={(v) => set({ flooding: { ...f, recorders: v } })} />
                 </div>
               </>
             )}
@@ -183,7 +184,7 @@ export function SpreadDiagramPage() {
                     onChange={(v) => v !== null && set({ nitrogen: { ...n, rateNm3h: v } })}
                   />
                 </Field>
-                <Field label="Oxygen target" hint={<RuleStatus isDefault={n.oxygenTargetPct === 1} defaultText="1%" />}>
+                <Field label={<Term id="oxygenTarget">Oxygen target</Term>} hint={<RuleStatus isDefault={n.oxygenTargetPct === 1} defaultText="1%" />}>
                   <NumberInput
                     value={n.oxygenTargetPct}
                     min={0}
@@ -195,7 +196,7 @@ export function SpreadDiagramPage() {
                   />
                 </Field>
                 <div className="border-t border-line pt-2">
-                  <Toggle label="Run a pig ahead of the nitrogen" checked={n.pigs} onChange={(v) => set({ nitrogen: { ...n, pigs: v } })} />
+                  <Toggle label={<Term id="pig">Run a pig ahead of the nitrogen</Term>} checked={n.pigs} onChange={(v) => set({ nitrogen: { ...n, pigs: v } })} />
                 </div>
                 <p className="text-xs text-muted">Purge volumes and packing pressure come from the Calculations page.</p>
               </>
@@ -217,7 +218,7 @@ export function SpreadDiagramPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Pigs in the train">
+                <Field label={<Term id="pig">Pigs in the train</Term>}>
                   <select
                     className={control}
                     value={d.pigs}

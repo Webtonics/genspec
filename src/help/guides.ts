@@ -122,7 +122,7 @@ export const PAGE_GUIDES: Record<HelpPageKey, PageGuide> = {
       'The layout follows fixed rules, so the same settings always give the same drawing.',
       'Volumes on the nitrogen spread come from the Calculations page.',
     ],
-    terms: ['spread', 'spreadDiagram', 'isaBubble', 'flooding', 'nitrogenPurge', 'packing', 'dewatering', 'pig'],
+    terms: ['spread', 'spreadDiagram', 'isaBubble', 'flooding', 'nitrogenPurge', 'oxygenTarget', 'packing', 'dewatering', 'pig'],
   },
   'test-pack': {
     title: 'Test pack',

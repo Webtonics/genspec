@@ -1,3 +1,4 @@
+import { Term } from '@/components/help/Term';
 import type { ReactNode } from 'react';
 import { usGpmToM3PerHour } from '@/calc';
 import { fmtMinutes, fmtNumber, fmtValue } from '@/lib/format';
@@ -9,7 +10,7 @@ import { Card, CardHeader } from '../ui/Page';
 import { RuleStatus } from '../ui/RuleStatus';
 
 /** Label and help on the left, input and status on the right. */
-function RuleRow({ label, help, input, status }: { label: string; help: ReactNode; input: ReactNode; status: ReactNode }) {
+function RuleRow({ label, help, input, status }: { label: ReactNode; help: ReactNode; input: ReactNode; status: ReactNode }) {
   return (
     <div className="grid gap-x-6 gap-y-2 border-b border-line px-4 py-4 last:border-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5">
       <div className="min-w-0">
@@ -41,8 +42,12 @@ export function TestCodeRulesCard() {
           <thead>
             <tr className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-muted">
               <th className="py-2.5 pr-4 pl-5">Code</th>
-              <th className="px-4 py-2.5">Test factor</th>
-              <th className="px-4 py-2.5">Minimum hold</th>
+              <th className="px-4 py-2.5">
+                <Term id="testFactor">Test factor</Term>
+              </th>
+              <th className="px-4 py-2.5">
+                <Term id="hold">Minimum hold</Term>
+              </th>
               <th className="px-4 py-2.5">Basis</th>
               <th className="py-2.5 pr-5 pl-4">Status</th>
             </tr>
@@ -116,7 +121,7 @@ export function PressureRulesCard() {
     <Card>
       <CardHeader title="Static head and flags" />
       <RuleRow
-        label="Static head gradient"
+        label={<Term id="staticHead">Static head gradient</Term>}
         help="Bar per metre of elevation for the test water. 0.0981 is water at 1000 kg/m³."
         input={
           <NumberInput
@@ -138,7 +143,7 @@ export function PressureRulesCard() {
         }
       />
       <RuleRow
-        label="AMBER band"
+        label={<Term id="flags">AMBER band</Term>}
         help="AMBER when the low point test pressure is within this percentage of the max allowable. Above the max allowable is RED."
         input={
           <NumberInput
@@ -171,7 +176,7 @@ export function NitrogenRulesCard() {
     <Card>
       <CardHeader title="Nitrogen defaults" description="Used for every job unless the job sets its own on the Calculations page." />
       <RuleRow
-        label="Purge volumes"
+        label={<Term id="nitrogenPurge">Purge volumes</Term>}
         help="Line volumes of nitrogen swept through, at near atmospheric pressure."
         input={
           <NumberInput
@@ -193,7 +198,7 @@ export function NitrogenRulesCard() {
         }
       />
       <RuleRow
-        label="Packing pressure"
+        label={<Term id="packing">Packing pressure</Term>}
         help="Gauge pressure the line is left packed at for preservation."
         input={
           <NumberInput

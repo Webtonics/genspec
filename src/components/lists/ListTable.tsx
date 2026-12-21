@@ -1,3 +1,4 @@
+import { Term } from '@/components/help/Term';
 import { Crosshair, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,6 +10,27 @@ import type { Job, TieInType, ValvePosition } from '@/model/types';
 import { jobPath } from '@/navigation';
 import { useListStore } from '@/store/listStore';
 import { useMarkupHistory } from '@/store/markupHistoryStore';
+
+/** Column headings that explain themselves when clicked: column key to glossary word. */
+const COLUMN_TERM: Record<string, string> = {
+  section: 'testSection',
+  testPosition: 'blind',
+  fill: 'lineup',
+  test: 'lineup',
+  drain: 'lineup',
+  lineupNo: 'lineup',
+  rating: 'rating',
+  gasket: 'gasket',
+  target: 'torque',
+  certNo: 'calibration',
+  calDue: 'calibration',
+  calStatus: 'calibration',
+  tieIn: 'tieIn',
+  isolation: 'isolation',
+  isoState: 'isolation',
+  lockNo: 'locked',
+  testPressure: 'testPressure',
+};
 import { TONE_CLASSES } from '../ui/tone';
 
 const CELL =
@@ -179,7 +201,7 @@ export function ListTable({ job, def, rows }: { job: Job; def: ListDef; rows: Li
                   )}
                 >
                   <span className="inline-flex items-center gap-1">
-                    {col.header}
+                    {COLUMN_TERM[col.key] ? <Term id={COLUMN_TERM[col.key]}>{col.header}</Term> : col.header}
                     {linked && (
                       <span title={linked} className="text-primary">
                         <Link2 size={12} aria-label={linked} />
